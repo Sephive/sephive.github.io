@@ -109,6 +109,7 @@ export const useChildStore = defineStore('child', () => {
     if (!silent) loading.value = true
     error.value = ''
     try {
+      await loadPublicData()
       const remote = await fetchAssignment(targetDate)
       await cacheAssignment(remote)
       assignment.value = remote

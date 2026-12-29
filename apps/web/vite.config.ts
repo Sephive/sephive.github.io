@@ -58,16 +58,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/data/') && url.pathname.endsWith('.json'),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'kidpal-public-json',
-              networkTimeoutSeconds: 4,
-              expiration: {
-                maxEntries: 60,
-                maxAgeSeconds: 60 * 10,
-              },
-              cacheableResponse: { statuses: [0, 200] },
-            },
+            handler: 'NetworkOnly',
           },
         ],
       },

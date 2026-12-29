@@ -18,19 +18,28 @@ const store = useChildStore()
 let timer: number | undefined
 let poller: number | undefined
 
+async function refreshFromNetwork() {
+  store.tick()
+  await store.loadAssignment(store.date, true)
+}
+
 async function onVisible() {
   if (document.visibilityState === 'visible') {
-    store.tick()
-    await store.loadAssignment(store.date, true)
+    await refreshFromNetwork()
   }
+}
+
+async function onPageShow(event: PageTransitionEvent) {
+  if (event.persisted) await refreshFromNetwork()
 }
 
 onMounted(async () => {
   if (!store.ready) await store.init()
   timer = window.setInterval(() => store.tick(), 1000)
-  poller = window.setInterval(() => store.loadAssignment(store.date, true), 5 * 60 * 1000)
+  poller = window.setInterval(() => store.loadAssignment(store.date, true), 60 * 1000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', onVisible)
+  window.addEventListener('pageshow', onPageShow)
 })
 
 onUnmounted(() => {
@@ -38,6 +47,7 @@ onUnmounted(() => {
   if (poller) window.clearInterval(poller)
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('focus', onVisible)
+  window.removeEventListener('pageshow', onPageShow)
 })
 </script>
 

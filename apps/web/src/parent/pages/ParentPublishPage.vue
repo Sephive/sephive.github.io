@@ -16,6 +16,7 @@
       <h2>Git 发布操作说明</h2>
       <pre>{{ commands }}</pre>
       <p>把下载的作业文件放到 <code>data/assignments/{{ filename }}</code>。如同时修改了积分规则或奖励，也请一并放入 <code>data/config/</code>。</p>
+      <p>推送后请等 GitHub Actions 部署完成。部署完成后，孩子端刷新或重新打开页面，就会立刻读到最新作业。</p>
     </section>
   </main>
 </template>

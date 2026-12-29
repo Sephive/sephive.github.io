@@ -11,17 +11,24 @@ export class DataFetchError extends Error {
   }
 }
 
-function dataUrl(path: string): string {
+export function dataUrl(path: string, bustCache = true): string {
   const base = import.meta.env.BASE_URL || '/'
-  return `${base}data/${path}`.replace(/([^:]\/)\/+/g, '$1')
+  const url = `${base}data/${path}`.replace(/([^:]\/)\/+/g, '$1')
+  if (!bustCache) return url
+  const join = url.includes('?') ? '&' : '?'
+  return `${url}${join}_=${Date.now()}`
 }
 
 async function fetchJson(path: string): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(dataUrl(path), {
-      cache: 'no-cache',
-      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+      },
     })
   } catch {
     throw new DataFetchError('网络请求失败，请检查网络后重试')
