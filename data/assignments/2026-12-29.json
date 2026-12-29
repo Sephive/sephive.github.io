@@ -34,7 +34,7 @@
       "points": 10,
       "priority": "high",
       "sort_order": 3,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": "task-20261229-reading-001",

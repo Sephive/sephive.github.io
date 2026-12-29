@@ -29,7 +29,7 @@
           <span class="chip" :class="`status-${statusOf(task.id)}`">{{ statusLabel(statusOf(task.id)) }}</span>
         </div>
         <h2>{{ task.title }}</h2>
-        <p class="muted">{{ task.description }}</p>
+        <p class="muted prewrap">{{ task.description }}</p>
         <div class="row space">
           <span>预计 {{ task.estimated_minutes }} 分钟</span>
           <strong>{{ taskPoints(task) }} 积分</strong>
@@ -71,7 +71,14 @@ function openTask(taskId: string) {
 </script>
 
 <style scoped>
-.hero { padding: 22px; display: grid; gap: 16px; }
+.hero {
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+  background:
+    radial-gradient(circle at 92% 18%, #ffe08a 0 28px, transparent 29px),
+    #fffdf8;
+}
 h1 { margin: 6px 0 0; font-size: clamp(28px, 5vw, 42px); }
 .stats {
   display: grid;
@@ -79,13 +86,14 @@ h1 { margin: 6px 0 0; font-size: clamp(28px, 5vw, 42px); }
   gap: 10px;
 }
 .stats div {
-  background: var(--paper);
-  border-radius: 16px;
+  background: #fff1cc;
+  border: 3px solid var(--line);
+  border-radius: 18px;
   padding: 12px;
 }
 .stats span { display: block; color: var(--ink-soft); font-size: 13px; }
 .stats strong { font-size: 22px; }
-.task { padding: 18px; display: grid; gap: 10px; }
+.task { padding: 18px; display: grid; gap: 10px; background: #fffdf8; }
 .task h2 { margin: 0; font-size: 26px; }
 .empty { padding: 24px; }
 @media (max-width: 800px) {

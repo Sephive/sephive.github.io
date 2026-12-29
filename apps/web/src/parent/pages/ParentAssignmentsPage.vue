@@ -42,7 +42,11 @@
             </select>
           </label>
         </div>
-        <label class="row"><input type="checkbox" :checked="item.enabled" @change="patchBool(item.id, $event)" /> 启用这项任务</label>
+        <label class="row visibility">
+          <input type="checkbox" :checked="item.enabled" @change="patchBool(item.id, $event)" />
+          显示给孩子
+        </label>
+        <p v-if="!item.enabled" class="banner">这项作业已隐藏。孩子端不会看到它，重新勾选后才会出现。</p>
       </article>
     </section>
   </main>

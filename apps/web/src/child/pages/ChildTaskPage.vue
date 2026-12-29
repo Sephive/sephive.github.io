@@ -10,17 +10,22 @@
         <span class="chip" :class="`status-${status}`">{{ statusLabel(status) }}</span>
       </div>
       <h1>{{ task.title }}</h1>
-      <p>{{ task.description || '按自己的节奏完成这项学习。' }}</p>
+      <p class="prewrap">{{ task.description || '按自己的节奏完成这项学习。' }}</p>
       <div class="meta">
         <div><span>预计时长</span><strong>{{ task.estimated_minutes }} 分钟</strong></div>
         <div><span>积分奖励</span><strong>{{ points }}</strong></div>
         <div><span>已学时间</span><strong>{{ formatDuration(learnedSeconds) }}</strong></div>
       </div>
 
-      <div class="timer card">
-        <p class="muted">{{ session?.focus_mode ? '专注计时中' : '学习计时' }}</p>
-        <div class="clock">{{ formatClock(displaySeconds) }}</div>
-        <label class="row">
+      <div class="timer">
+        <TomatoClock
+          :seconds="displaySeconds"
+          :running="session?.status === 'running'"
+          :paused="session?.status === 'paused'"
+          :focus-mode="Boolean(session?.focus_mode || focusMode)"
+          :focus-minutes="store.rules.focus_minutes"
+        />
+        <label class="row focus-toggle">
           <input type="checkbox" :checked="focusMode" :disabled="Boolean(session) || status === 'completed'" @change="toggleFocus" />
           使用 25 分钟专注模式（可选）
         </label>
@@ -47,9 +52,10 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChildStore } from '../stores/childStore'
-import { formatClock, formatDuration } from '../../shared/utils/datetime'
+import { formatDuration } from '../../shared/utils/datetime'
 import { resolveTaskPoints } from '../../shared/utils/points'
 import { statusLabel } from '../../shared/services/learningService'
+import TomatoClock from '../components/TomatoClock.vue'
 
 const store = useChildStore()
 const route = useRoute()
@@ -62,7 +68,10 @@ const session = computed(() => {
   return current.task_id === task.value.id ? current : null
 })
 const points = computed(() => (task.value ? resolveTaskPoints(task.value, store.rules) : 0))
-const learnedSeconds = computed(() => (task.value ? store.progressMap[task.value.id]?.total_duration_seconds || 0 : 0))
+const learnedSeconds = computed(() => {
+  if (session.value) return store.liveSeconds
+  return task.value ? store.progressMap[task.value.id]?.total_duration_seconds || 0 : 0
+})
 const displaySeconds = computed(() => (session.value ? store.liveSeconds : learnedSeconds.value))
 
 function toggleFocus(event: Event) {
@@ -81,13 +90,20 @@ async function finish() {
 </script>
 
 <style scoped>
-.detail { margin-top: 16px; padding: 22px; display: grid; gap: 14px; }
+.detail { margin-top: 16px; padding: 22px; display: grid; gap: 14px; background: #fffdf8; }
 h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
 .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.meta div { background: var(--paper); border-radius: 16px; padding: 12px; }
+.meta div { background: #fff1cc; border: 3px solid var(--line); border-radius: 18px; padding: 12px; }
 .meta span { display: block; color: var(--ink-soft); }
-.timer { padding: 18px; background: #17382b; color: #f7f1e6; }
-.clock { font-size: clamp(48px, 10vw, 84px); font-variant-numeric: tabular-nums; }
+.timer {
+  padding: 18px 12px 12px;
+  border-radius: 32px;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.7), transparent 24%),
+    linear-gradient(180deg, #fff7ea, #ffe1c4);
+  border: 3px solid var(--line);
+}
+.focus-toggle { justify-content: center; font-weight: 700; }
 .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (max-width: 720px) {
   .meta, .actions { grid-template-columns: 1fr; }

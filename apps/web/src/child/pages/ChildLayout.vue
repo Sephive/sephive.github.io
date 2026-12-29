@@ -51,22 +51,21 @@ onUnmounted(() => {
   width: min(560px, calc(100% - 24px));
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: rgba(255, 250, 241, 0.94);
-  border: 1px solid var(--line);
+  background: #fffdf8;
+  border: 3px solid var(--line);
   border-radius: 999px;
   padding: 6px;
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 0 rgba(58, 42, 34, 0.12);
 }
 .tabbar a {
   min-height: 48px;
   display: grid;
   place-items: center;
   border-radius: 999px;
-  font-weight: 700;
+  font-weight: 800;
 }
 .tabbar a.router-link-active {
-  background: var(--forest);
-  color: #f7f1e6;
+  background: #ffb703;
+  color: #3a2a22;
 }
 </style>
