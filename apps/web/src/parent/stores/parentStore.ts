@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { fetchAssignment, fetchPublicCatalog } from '../../shared/services/dataClient'
 import type { AssignmentFile, AssignmentItem, PointsRulesFile, RewardItem, RewardsFile, SubjectsFile } from '../../shared/types/models'
 import { nowIso, shiftDate, todayDate } from '../../shared/utils/datetime'
-import { createTaskId } from '../../shared/utils/ids'
+import { createTaskId, nextSubjectSequence } from '../../shared/utils/ids'
 import { defaultPointsRules, defaultSubjects, validateAssignment, validatePointsRules, validateRewards, validateSubjects } from '../../shared/utils/validate'
 
 const DRAFT_PREFIX = 'kidpal-parent-draft:'
@@ -39,9 +39,21 @@ export const useParentStore = defineStore('parent', () => {
 
   const sortedItems = computed(() => assignment.value.items.slice().sort((a, b) => a.sort_order - b.sort_order))
 
+  const subjectGroups = computed(() => {
+    const enabledSubjects = subjects.value.items
+      .filter((item) => item.enabled)
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+    return enabledSubjects.map((subject) => ({
+      subject,
+      tasks: sortedItems.value.filter((item) => item.subject === subject.id),
+    }))
+  })
+
   function persistDraft() {
     assignment.value.updated_at = nowIso()
     localStorage.setItem(`${DRAFT_PREFIX}${date.value}`, JSON.stringify(assignment.value))
+    source.value = 'draft'
   }
 
   async function loadDate(target = date.value) {
@@ -80,18 +92,19 @@ export const useParentStore = defineStore('parent', () => {
     await loadDate(todayDate())
   }
 
-  function addTask() {
-    const subject = subjects.value.items.find((item) => item.enabled)?.id || 'other'
-    const sequence = assignment.value.items.length + 1
+  function addTask(subjectId?: string) {
+    const subject = subjectId || subjects.value.items.find((item) => item.enabled)?.id || 'other'
+    const sequence = nextSubjectSequence(assignment.value.items.map((item) => item.id), date.value, subject)
+    const subjectName = subjects.value.items.find((item) => item.id === subject)?.name || '学习'
     const item: AssignmentItem = {
       id: createTaskId(date.value, subject, sequence),
-      title: '新的学习任务',
+      title: `${subjectName}任务 ${sequence}`,
       subject,
       description: '',
       estimated_minutes: 20,
       points: rules.value.normal_task_points,
       priority: 'normal',
-      sort_order: sequence,
+      sort_order: assignment.value.items.length + 1,
       enabled: true,
     }
     assignment.value.items.push(item)
@@ -114,11 +127,12 @@ export const useParentStore = defineStore('parent', () => {
   }
 
   function moveTask(id: string, direction: -1 | 1) {
-    const items = sortedItems.value
+    const current = assignment.value.items.find((task) => task.id === id)
+    if (!current) return
+    const items = sortedItems.value.filter((task) => task.subject === current.subject)
     const index = items.findIndex((task) => task.id === id)
     const target = index + direction
     if (index < 0 || target < 0 || target >= items.length) return
-    const current = items[index]
     const swap = items[target]
     const currentOrder = current.sort_order
     current.sort_order = swap.sort_order
@@ -195,6 +209,7 @@ export const useParentStore = defineStore('parent', () => {
     error,
     source,
     sortedItems,
+    subjectGroups,
     init,
     loadDate,
     addTask,

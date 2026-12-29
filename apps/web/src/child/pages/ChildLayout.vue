@@ -11,35 +11,73 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useChildStore } from '../stores/childStore'
+import { playTimeUpChime } from '../../shared/utils/sound'
+import { releaseStudyWakeLock, requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
 let timer: number | undefined
 let poller: number | undefined
+const announced = new Set<string>()
 
 async function refreshFromNetwork() {
   store.tick()
   await store.loadAssignment(store.date, true)
 }
 
+async function syncWakeLock() {
+  if (store.activeSession?.status === 'running') {
+    await requestStudyWakeLock()
+    return
+  }
+  await releaseStudyWakeLock()
+}
+
+function maybeAnnounceTimeUp() {
+  const session = store.activeSession
+  if (!session || session.status !== 'running') return
+  const task = store.tasks.find((item) => item.id === session.task_id)
+  if (!task) return
+  const targetSeconds = (session.focus_mode ? store.rules.focus_minutes : task.estimated_minutes) * 60
+  if (store.liveSeconds < targetSeconds) return
+  const key = `${session.id}:${targetSeconds}`
+  if (announced.has(key)) return
+  announced.add(key)
+  void playTimeUpChime()
+}
+
 async function onVisible() {
   if (document.visibilityState === 'visible') {
     await refreshFromNetwork()
+    await syncWakeLock()
   }
 }
 
 async function onPageShow(event: PageTransitionEvent) {
   if (event.persisted) await refreshFromNetwork()
+  await syncWakeLock()
 }
+
+watch(
+  () => [store.activeSession?.id, store.activeSession?.status] as const,
+  async () => {
+    await syncWakeLock()
+    maybeAnnounceTimeUp()
+  },
+)
 
 onMounted(async () => {
   if (!store.ready) await store.init()
-  timer = window.setInterval(() => store.tick(), 1000)
+  timer = window.setInterval(() => {
+    store.tick()
+    maybeAnnounceTimeUp()
+  }, 1000)
   poller = window.setInterval(() => store.loadAssignment(store.date, true), 60 * 1000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', onVisible)
   window.addEventListener('pageshow', onPageShow)
+  await syncWakeLock()
 })
 
 onUnmounted(() => {
@@ -48,6 +86,7 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('focus', onVisible)
   window.removeEventListener('pageshow', onPageShow)
+  void releaseStudyWakeLock()
 })
 </script>
 

@@ -8,6 +8,15 @@ export function createTaskId(date: string, subject: string, sequence: number): s
   return `task-${compact}-${subject}-${String(sequence).padStart(3, '0')}`
 }
 
+export function nextSubjectSequence(taskIds: string[], date: string, subject: string): number {
+  const prefix = `task-${date.replaceAll('-', '')}-${subject}-`
+  const used = taskIds
+    .filter((id) => id.startsWith(prefix))
+    .map((id) => Number(id.slice(prefix.length)))
+    .filter((value) => Number.isFinite(value))
+  return (used.length ? Math.max(...used) : 0) + 1
+}
+
 export function progressId(date: string, taskId: string): string {
   return `${date}::${taskId}`
 }

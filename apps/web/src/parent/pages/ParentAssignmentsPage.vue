@@ -5,9 +5,9 @@
         <h1>每日作业编辑</h1>
         <input type="date" :value="store.date" @change="onDate" />
       </div>
+      <p class="muted">默认按语文、数学、英语、阅读、其他分组。每个学科可以添加多项任务，每项任务单独设置预计分钟和积分。</p>
       <p class="muted">当前来源：{{ sourceLabel }}。编辑结果先保存在本机草稿，下载 JSON 后再用 Git 发布。</p>
       <div class="row">
-        <button class="btn" @click="store.addTask()">新增作业</button>
         <button class="btn secondary" @click="store.copyYesterday()">复制上一天作业</button>
         <router-link class="btn amber" to="/parent/publish">去导出 JSON</router-link>
       </div>
@@ -15,8 +15,13 @@
       <p v-if="store.error" class="banner error">{{ store.error }}</p>
     </section>
 
-    <section class="stack" style="margin-top: 16px;">
-      <article v-for="item in store.sortedItems" :key="item.id" class="card editor">
+    <section v-for="group in store.subjectGroups" :key="group.subject.id" class="card subject-panel">
+      <div class="row space">
+        <h2>{{ group.subject.icon }} {{ group.subject.name }}</h2>
+        <button class="btn" @click="store.addTask(group.subject.id)">添加{{ group.subject.name }}任务</button>
+      </div>
+      <p v-if="group.tasks.length === 0" class="muted">这个学科今天还没有任务。</p>
+      <article v-for="item in group.tasks" :key="item.id" class="editor">
         <div class="row space">
           <strong>{{ item.id }}</strong>
           <div class="row">
@@ -79,8 +84,11 @@ function patchBool(id: string, event: Event) {
 </script>
 
 <style scoped>
-.panel, .editor { padding: 20px; display: grid; gap: 12px; }
+.panel, .subject-panel, .editor { padding: 20px; display: grid; gap: 12px; }
+.subject-panel { margin-top: 16px; }
+.editor { background: #fff7ea; border: 3px solid var(--line); border-radius: 20px; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+h2 { margin: 0; }
 @media (max-width: 800px) {
   .grid { grid-template-columns: 1fr; }
 }

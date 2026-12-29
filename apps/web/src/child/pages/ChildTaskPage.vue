@@ -32,10 +32,12 @@
         <div class="actions">
           <button v-if="status !== 'completed' && !session" class="btn" @click="start">开始学习</button>
           <button v-if="session?.status === 'running'" class="btn amber" @click="store.pauseTask()">暂停学习</button>
-          <button v-if="session?.status === 'paused' && session.task_id === task.id" class="btn" @click="store.resumeTask()">继续学习</button>
+          <button v-if="session?.status === 'paused' && session.task_id === task.id" class="btn" @click="resume">继续学习</button>
           <button v-if="session && session.task_id === task.id" class="btn secondary" @click="store.endTask()">结束计时</button>
           <button v-if="status !== 'completed'" class="btn coral" @click="finish">完成任务</button>
         </div>
+        <p v-if="timeUp" class="banner">预计时间到了，可以完成任务，也可以继续学习。</p>
+        <p v-if="session?.status === 'running'" class="muted keep-awake">学习进行中，屏幕会尽量保持常亮。</p>
         <p v-if="status === 'completed'" class="banner ok">这项任务已经完成。再次进入也不会重复发放积分。</p>
         <p v-if="store.error" class="banner error">{{ store.error }}</p>
         <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
@@ -56,6 +58,8 @@ import { formatDuration } from '../../shared/utils/datetime'
 import { resolveTaskPoints } from '../../shared/utils/points'
 import { statusLabel } from '../../shared/services/learningService'
 import TomatoClock from '../components/TomatoClock.vue'
+import { unlockAudio } from '../../shared/utils/sound'
+import { requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
 const route = useRoute()
@@ -73,6 +77,12 @@ const learnedSeconds = computed(() => {
   return task.value ? store.progressMap[task.value.id]?.total_duration_seconds || 0 : 0
 })
 const displaySeconds = computed(() => (session.value ? store.liveSeconds : learnedSeconds.value))
+const targetSeconds = computed(() => {
+  if (!task.value) return 0
+  const minutes = session.value?.focus_mode || focusMode.value ? store.rules.focus_minutes : task.value.estimated_minutes
+  return minutes * 60
+})
+const timeUp = computed(() => Boolean(session.value) && displaySeconds.value >= targetSeconds.value && targetSeconds.value > 0)
 
 function toggleFocus(event: Event) {
   focusMode.value = (event.target as HTMLInputElement).checked
@@ -80,7 +90,15 @@ function toggleFocus(event: Event) {
 
 async function start() {
   if (!task.value) return
+  await unlockAudio()
   await store.startTask(task.value, focusMode.value)
+  await requestStudyWakeLock()
+}
+
+async function resume() {
+  await unlockAudio()
+  await store.resumeTask()
+  await requestStudyWakeLock()
 }
 
 async function finish() {
@@ -104,6 +122,7 @@ h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
   border: 3px solid var(--line);
 }
 .focus-toggle { justify-content: center; font-weight: 700; }
+.keep-awake { text-align: center; margin: 0; }
 .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (max-width: 720px) {
   .meta, .actions { grid-template-columns: 1fr; }

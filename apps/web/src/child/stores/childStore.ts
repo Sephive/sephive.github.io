@@ -65,6 +65,26 @@ export const useChildStore = defineStore('child', () => {
       .sort((a, b) => a.sort_order - b.sort_order),
   )
 
+  const taskGroups = computed(() => {
+    const enabledSubjects = subjects.value.items
+      .filter((item) => item.enabled)
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+    const known = new Set(enabledSubjects.map((item) => item.id))
+    const groups = enabledSubjects.map((subject) => ({
+      subject,
+      tasks: tasks.value.filter((task) => task.subject === subject.id),
+    }))
+    const extras = tasks.value.filter((task) => !known.has(task.subject))
+    if (extras.length) {
+      groups.push({
+        subject: { id: 'unknown', name: '其他任务', icon: '📘', sort_order: 99, enabled: true },
+        tasks: extras,
+      })
+    }
+    return groups.filter((group) => group.tasks.length > 0)
+  })
+
   const completedCount = computed(() => tasks.value.filter((task) => progressMap.value[task.id]?.status === 'completed').length)
   const todayEarned = computed(() =>
     points.value.ledger
@@ -229,6 +249,7 @@ export const useChildStore = defineStore('child', () => {
     stats,
     redemptions,
     tasks,
+    taskGroups,
     completedCount,
     todayEarned,
     liveSeconds,

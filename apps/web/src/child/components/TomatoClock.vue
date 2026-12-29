@@ -36,8 +36,8 @@ const props = defineProps<{
 }>()
 
 const safeSeconds = computed(() => Math.max(0, props.seconds))
-const secondAngle = computed(() => (safeSeconds.value % 60) * 6)
-const minuteAngle = computed(() => ((safeSeconds.value % 3600) / 60) * 6)
+const secondAngle = computed(() => safeSeconds.value * 6)
+const minuteAngle = computed(() => (safeSeconds.value / 60) * 6)
 const clockText = computed(() => formatClock(safeSeconds.value))
 const caption = computed(() => {
   if (props.focusMode) return `专注番茄 ${props.focusMinutes} 分钟`
