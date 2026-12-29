@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-29T08:00:00+08:00",
+  "items": [
+    {
+      "id": "reward-weekend-activity",
+      "name": "选择一次周末家庭活动",
+      "description": "和家人一起决定周末去哪里、做什么。",
+      "category": "family",
+      "points": 100,
+      "enabled": true,
+      "sort_order": 1
+    },
+    {
+      "id": "reward-family-movie",
+      "name": "选择一部家庭电影",
+      "description": "今晚由你挑选一部全家一起看的电影。",
+      "category": "family",
+      "points": 80,
+      "enabled": true,
+      "sort_order": 2
+    },
+    {
+      "id": "reward-extra-game",
+      "name": "额外游戏时间",
+      "description": "获得一段额外的游戏时间，具体时长由家长确认。",
+      "category": "play",
+      "points": 120,
+      "enabled": true,
+      "sort_order": 3
+    },
+    {
+      "id": "reward-new-book",
+      "name": "选择一本新书",
+      "description": "挑选一本想读的新书，作为阅读奖励。",
+      "category": "study",
+      "points": 150,
+      "enabled": true,
+      "sort_order": 4
+    }
+  ]
+}

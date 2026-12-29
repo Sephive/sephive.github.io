@@ -1,0 +1,66 @@
+import type { AssignmentFile, PointsRulesFile, RewardsFile, SubjectsFile } from '../types/models'
+import { DataValidationError, validateAssignment, validatePointsRules, validateRewards, validateSubjects } from '../utils/validate'
+
+export class DataFetchError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+    this.name = 'DataFetchError'
+  }
+}
+
+function dataUrl(path: string): string {
+  const base = import.meta.env.BASE_URL || '/'
+  return `${base}data/${path}`.replace(/([^:]\/)\/+/g, '$1')
+}
+
+async function fetchJson(path: string): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(dataUrl(path), {
+      cache: 'no-cache',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    throw new DataFetchError('网络请求失败，请检查网络后重试')
+  }
+  if (response.status === 404) {
+    throw new DataFetchError('未找到对应的数据文件', 404)
+  }
+  if (!response.ok) {
+    throw new DataFetchError(`读取数据失败（${response.status}）`, response.status)
+  }
+  try {
+    return await response.json()
+  } catch {
+    throw new DataValidationError('JSON 格式错误，无法解析')
+  }
+}
+
+export async function fetchAssignment(date: string): Promise<AssignmentFile> {
+  const payload = await fetchJson(`assignments/${date}.json`)
+  return validateAssignment(payload, date)
+}
+
+export async function fetchSubjects(): Promise<SubjectsFile> {
+  return validateSubjects(await fetchJson('subjects.json'))
+}
+
+export async function fetchPointsRules(): Promise<PointsRulesFile> {
+  return validatePointsRules(await fetchJson('config/points-rules.json'))
+}
+
+export async function fetchRewards(): Promise<RewardsFile> {
+  return validateRewards(await fetchJson('config/rewards.json'))
+}
+
+export async function fetchPublicCatalog() {
+  const [subjects, pointsRules, rewards] = await Promise.all([
+    fetchSubjects(),
+    fetchPointsRules(),
+    fetchRewards(),
+  ])
+  return { subjects, pointsRules, rewards }
+}

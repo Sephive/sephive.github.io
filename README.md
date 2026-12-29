@@ -1,84 +1,58 @@
-# leopard
+# 小伴学 KidPal
 
-[leopard](http://baixin.io) 是一个简洁的博客模板，如果你也喜欢请 Star ，你的 Star 是我持续更新的动力, 谢谢 😄.
+面向小学高年级儿童（9–12 岁）的家庭伴学系统。第一阶段只服务一个家庭：家长把作业发布到 GitHub，孩子在 iPad 上完成学习，学习记录和积分留在 iPad 本地。
 
-### 使用手册
+## 本地启动
 
-[Jekyll搭建个人博客](http://baixin.io/2016/10/jekyll_tutorials1/)  :  使用Jekyll搭建个人博客的教程，以及如果把博客模板修改成你自己的博客，里面也有大量的评论，及 Jekyll 搭建博客出现过的问题。
+```bash
+pnpm install
+pnpm dev
+```
 
-[HEXO搭建个人博客](http://baixin.io/2015/08/HEXO%E6%90%AD%E5%BB%BA%E4%B8%AA%E4%BA%BA%E5%8D%9A%E5%AE%A2/) : 使用 HEXO 基于 Github Page 搭建个人博客， 教程里面累计了大量提问和评论，如果你在搭建博客时遇到问题，可以看看这个教程。 
+常用命令：
 
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm preview
+```
 
-### 使用条件
+开发地址默认是 `http://localhost:5173/`。孩子端 `/child`，家长端 `/parent`。
 
-Jekyll 支持 Mac 、Windows、ubuntu 、Linux 操作系统                     
-Jekyll 需要依赖：Ruby、bundler
+## 架构
 
+- Vue 3 + Vite + TypeScript + Vue Router + Pinia
+- 公开作业和规则：仓库 `data/` 目录中的 JSON
+- 孩子学习数据：iPad IndexedDB（Dexie，`KidPalLocalDB`）
+- 部署：GitHub Pages + GitHub Actions
+- 无登录、无后端、无 GitHub Token
 
-#### 安装Jekyll
+当前仓库是 `sephive.github.io` 用户站点，因此默认部署在站点根路径：
 
-[Jekyll中文官方文档](http://jekyll.bootcss.com/) ， 如果你已经安装过了 Jekyll，可以忽略此处。
+- 孩子端：`/child`
+- 家长端：`/parent`
 
-> $ gem install jekyll
+如果以后把项目放到独立仓库 `sephive/kidpal`，构建时会自动使用 `base: '/kidpal/'`，对应：
 
-#### 获取博客模板
+- `https://sephive.github.io/kidpal/child`
+- `https://sephive.github.io/kidpal/parent`
 
-> $ git clone https://github.com/leopardpan/leopardpan.github.io.git
+## 家长每日发布
 
-或者直接[下载博客](https://github.com/leopardpan/leopardpan.github.io/archive/master.zip)   
+1. 打开家长端，编辑当天作业。
+2. 下载 `YYYY-MM-DD.json`。
+3. 把文件放到 `data/assignments/`。
+4. 如修改了规则或奖励，同时更新 `data/config/`。
+5. 执行：
 
-进leopardpan.github.io/ 目录下， 开启本地服务 
+```bash
+git pull
+git add data/
+git commit -m "发布每日作业"
+git push
+```
 
-> $ jekyll server
+## 文档
 
-在浏览器输入 [127.0.0.1:4000](127.0.0.1:4000) ， 就可以看到博客效果了。
-
-
-### 提示
-
->* 如果你想使用我的模板，请把 _posts/ 目录下的文章都去掉。
->* 修改 _config.yml 文件里面的内容为你自己的个人信息。
-
-如果在部署博客的时候发现问题，可以直接在[Issues](https://github.com/leopardpan/leopardpan.github.io/issues)里面提问。        
-
-
-### 把这个博客变成你自己的博客
-
-根据上面【提示】修改过后，在你的github里创建一个username.github.io的仓库，username指的值你的github的用户名。      
-创建完成后，把我的这个模板使用git push到你的username.github.io仓库下就行了。
-搭建博客如果遇到问题可以看看我教程[Jekyll搭建个人博客](http://baixin.io/2016/10/jekyll_tutorials1/)。
-
-
-### 效果预览
-
-#### 头像效果
-
-![](/images/readme//icon.gif)
-
-如果你只想要我博客里的头像效果，你只需要拿 leopardpan.github.io/_includes/side-panel.html 文件里面 `头像效果` 和 leopardpan.github.io/css/main.css 里面最后面 `头像效果` 部分就行了。
-
-
-***
-
-#### 博客首页   
-
-![](/images/readme//img4.png)   
-
-***  
-
-#### 文章详情   
-
-
-
-![](/images/readme//img3.png)
-
-
-![](/images/readme//img2.png)
-
-
-![](/images/readme//img1.png)
-
-
-#### 感谢   
-
-本博客在[Vno Jekyll](https://github.com/onevcat/vno-jekyll)基础上修改的。  
+更完整的数据格式、IndexedDB 结构、iPad 使用和备份说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。

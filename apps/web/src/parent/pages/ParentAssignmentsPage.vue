@@ -1,0 +1,83 @@
+<template>
+  <main class="page">
+    <section class="card panel">
+      <div class="row space">
+        <h1>每日作业编辑</h1>
+        <input type="date" :value="store.date" @change="onDate" />
+      </div>
+      <p class="muted">当前来源：{{ sourceLabel }}。编辑结果先保存在本机草稿，下载 JSON 后再用 Git 发布。</p>
+      <div class="row">
+        <button class="btn" @click="store.addTask()">新增作业</button>
+        <button class="btn secondary" @click="store.copyYesterday()">复制上一天作业</button>
+        <router-link class="btn amber" to="/parent/publish">去导出 JSON</router-link>
+      </div>
+      <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
+      <p v-if="store.error" class="banner error">{{ store.error }}</p>
+    </section>
+
+    <section class="stack" style="margin-top: 16px;">
+      <article v-for="item in store.sortedItems" :key="item.id" class="card editor">
+        <div class="row space">
+          <strong>{{ item.id }}</strong>
+          <div class="row">
+            <button class="btn ghost" @click="store.moveTask(item.id, -1)">上移</button>
+            <button class="btn ghost" @click="store.moveTask(item.id, 1)">下移</button>
+            <button class="btn coral" @click="store.removeTask(item.id)">删除</button>
+          </div>
+        </div>
+        <label class="field">任务名称<input :value="item.title" @input="patch(item.id, 'title', $event)" /></label>
+        <label class="field">学科
+          <select :value="item.subject" @change="patch(item.id, 'subject', $event)">
+            <option v-for="subject in enabledSubjects" :key="subject.id" :value="subject.id">{{ subject.name }}</option>
+          </select>
+        </label>
+        <label class="field">任务说明<textarea :value="item.description" @input="patch(item.id, 'description', $event)" /></label>
+        <div class="grid">
+          <label class="field">预计分钟<input type="number" min="1" :value="item.estimated_minutes" @input="patchNumber(item.id, 'estimated_minutes', $event)" /></label>
+          <label class="field">积分奖励<input type="number" min="0" :value="item.points ?? 0" @input="patchNumber(item.id, 'points', $event)" /></label>
+          <label class="field">任务类型
+            <select :value="item.priority" @change="patch(item.id, 'priority', $event)">
+              <option value="normal">普通任务</option>
+              <option value="high">重点任务</option>
+            </select>
+          </label>
+        </div>
+        <label class="row"><input type="checkbox" :checked="item.enabled" @change="patchBool(item.id, $event)" /> 启用这项任务</label>
+      </article>
+    </section>
+  </main>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParentStore } from '../stores/parentStore'
+import type { AssignmentItem } from '../../shared/types/models'
+
+const store = useParentStore()
+const enabledSubjects = computed(() => store.subjects.items.filter((item) => item.enabled))
+const sourceLabel = computed(() => ({ draft: '本地草稿', remote: '已发布 JSON', empty: '空白新作业' }[store.source]))
+
+function onDate(event: Event) {
+  store.loadDate((event.target as HTMLInputElement).value)
+}
+
+function patch(id: string, key: keyof AssignmentItem, event: Event) {
+  store.updateTask(id, { [key]: (event.target as HTMLInputElement).value } as Partial<AssignmentItem>)
+}
+
+function patchNumber(id: string, key: 'estimated_minutes' | 'points', event: Event) {
+  store.updateTask(id, { [key]: Number((event.target as HTMLInputElement).value) })
+}
+
+function patchBool(id: string, event: Event) {
+  store.updateTask(id, { enabled: (event.target as HTMLInputElement).checked })
+}
+</script>
+
+<style scoped>
+.panel, .editor { padding: 20px; display: grid; gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 800px) {
+  .grid { grid-template-columns: 1fr; }
+}
+</style>

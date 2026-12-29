@@ -1,0 +1,192 @@
+import type {
+  AssignmentFile,
+  AssignmentItem,
+  BackupFile,
+  PointsRulesFile,
+  RewardItem,
+  RewardsFile,
+  SubjectItem,
+  SubjectsFile,
+} from '../types/models'
+
+export class DataValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DataValidationError'
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function requireString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new DataValidationError(`${field} 必须是非空字符串`)
+  }
+  return value
+}
+
+function requireNumber(value: unknown, field: string): number {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    throw new DataValidationError(`${field} 必须是数字`)
+  }
+  return value
+}
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new DataValidationError(`${field} 必须是布尔值`)
+  }
+  return value
+}
+
+function requireSchema(value: Record<string, unknown>): number {
+  const version = requireNumber(value.schema_version, 'schema_version')
+  if (version !== 1) {
+    throw new DataValidationError(`不支持的 schema_version: ${version}`)
+  }
+  return version
+}
+
+export function validateSubjects(input: unknown): SubjectsFile {
+  if (!isRecord(input)) throw new DataValidationError('学科配置必须是对象')
+  requireSchema(input)
+  if (!Array.isArray(input.items)) throw new DataValidationError('学科配置缺少 items')
+  const items: SubjectItem[] = input.items.map((item, index) => {
+    if (!isRecord(item)) throw new DataValidationError(`学科 ${index} 格式错误`)
+    return {
+      id: requireString(item.id, `subjects[${index}].id`),
+      name: requireString(item.name, `subjects[${index}].name`),
+      icon: typeof item.icon === 'string' ? item.icon : '📘',
+      sort_order: requireNumber(item.sort_order, `subjects[${index}].sort_order`),
+      enabled: item.enabled === undefined ? true : requireBoolean(item.enabled, `subjects[${index}].enabled`),
+    }
+  })
+  return {
+    schema_version: 1,
+    updated_at: typeof input.updated_at === 'string' ? input.updated_at : new Date().toISOString(),
+    items,
+  }
+}
+
+export function validateAssignment(input: unknown, expectedDate?: string): AssignmentFile {
+  if (!isRecord(input)) throw new DataValidationError('作业文件必须是对象')
+  requireSchema(input)
+  const date = requireString(input.date, 'date')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new DataValidationError('date 必须是 YYYY-MM-DD')
+  if (expectedDate && date !== expectedDate) {
+    throw new DataValidationError(`作业日期 ${date} 与请求日期 ${expectedDate} 不一致`)
+  }
+  if (!Array.isArray(input.items)) throw new DataValidationError('作业文件缺少 items')
+  const ids = new Set<string>()
+  const items: AssignmentItem[] = input.items.map((item, index) => {
+    if (!isRecord(item)) throw new DataValidationError(`任务 ${index} 格式错误`)
+    const id = requireString(item.id, `items[${index}].id`)
+    if (ids.has(id)) throw new DataValidationError(`任务 ID 重复: ${id}`)
+    ids.add(id)
+    const priority = item.priority === 'high' ? 'high' : 'normal'
+    return {
+      id,
+      title: requireString(item.title, `items[${index}].title`),
+      subject: requireString(item.subject, `items[${index}].subject`),
+      description: typeof item.description === 'string' ? item.description : '',
+      estimated_minutes: requireNumber(item.estimated_minutes, `items[${index}].estimated_minutes`),
+      points: item.points === undefined ? undefined : requireNumber(item.points, `items[${index}].points`),
+      priority,
+      sort_order: requireNumber(item.sort_order, `items[${index}].sort_order`),
+      enabled: item.enabled === undefined ? true : requireBoolean(item.enabled, `items[${index}].enabled`),
+    }
+  })
+  return {
+    schema_version: 1,
+    date,
+    updated_at: typeof input.updated_at === 'string' ? input.updated_at : new Date().toISOString(),
+    items,
+  }
+}
+
+export function validatePointsRules(input: unknown): PointsRulesFile {
+  if (!isRecord(input)) throw new DataValidationError('积分规则必须是对象')
+  requireSchema(input)
+  return {
+    schema_version: 1,
+    updated_at: typeof input.updated_at === 'string' ? input.updated_at : new Date().toISOString(),
+    normal_task_points: requireNumber(input.normal_task_points, 'normal_task_points'),
+    priority_task_points: requireNumber(input.priority_task_points, 'priority_task_points'),
+    daily_all_complete_points: requireNumber(input.daily_all_complete_points, 'daily_all_complete_points'),
+    focus_reward_points: requireNumber(input.focus_reward_points, 'focus_reward_points'),
+    focus_minutes: requireNumber(input.focus_minutes, 'focus_minutes'),
+  }
+}
+
+export function validateRewards(input: unknown): RewardsFile {
+  if (!isRecord(input)) throw new DataValidationError('奖励配置必须是对象')
+  requireSchema(input)
+  if (!Array.isArray(input.items)) throw new DataValidationError('奖励配置缺少 items')
+  const ids = new Set<string>()
+  const items: RewardItem[] = input.items.map((item, index) => {
+    if (!isRecord(item)) throw new DataValidationError(`奖励 ${index} 格式错误`)
+    const id = requireString(item.id, `rewards[${index}].id`)
+    if (ids.has(id)) throw new DataValidationError(`奖励 ID 重复: ${id}`)
+    ids.add(id)
+    return {
+      id,
+      name: requireString(item.name, `rewards[${index}].name`),
+      description: typeof item.description === 'string' ? item.description : '',
+      category: typeof item.category === 'string' ? item.category : 'other',
+      points: requireNumber(item.points, `rewards[${index}].points`),
+      enabled: item.enabled === undefined ? true : requireBoolean(item.enabled, `rewards[${index}].enabled`),
+      sort_order: requireNumber(item.sort_order, `rewards[${index}].sort_order`),
+    }
+  })
+  return {
+    schema_version: 1,
+    updated_at: typeof input.updated_at === 'string' ? input.updated_at : new Date().toISOString(),
+    items,
+  }
+}
+
+export function validateBackup(input: unknown): BackupFile {
+  if (!isRecord(input)) throw new DataValidationError('备份文件必须是对象')
+  requireSchema(input)
+  const requiredArrays = ['taskProgress', 'learningSessions', 'pointsLedger', 'rewardsRedemptions', 'settings'] as const
+  for (const key of requiredArrays) {
+    if (!Array.isArray(input[key])) throw new DataValidationError(`备份缺少 ${key}`)
+  }
+  return {
+    schema_version: 1,
+    exported_at: typeof input.exported_at === 'string' ? input.exported_at : new Date().toISOString(),
+    taskProgress: input.taskProgress as BackupFile['taskProgress'],
+    learningSessions: input.learningSessions as BackupFile['learningSessions'],
+    pointsLedger: input.pointsLedger as BackupFile['pointsLedger'],
+    rewardsRedemptions: input.rewardsRedemptions as BackupFile['rewardsRedemptions'],
+    settings: input.settings as BackupFile['settings'],
+  }
+}
+
+export function defaultPointsRules(): PointsRulesFile {
+  return {
+    schema_version: 1,
+    updated_at: new Date().toISOString(),
+    normal_task_points: 10,
+    priority_task_points: 20,
+    daily_all_complete_points: 20,
+    focus_reward_points: 5,
+    focus_minutes: 25,
+  }
+}
+
+export function defaultSubjects(): SubjectsFile {
+  return {
+    schema_version: 1,
+    updated_at: new Date().toISOString(),
+    items: [
+      { id: 'chinese', name: '语文', icon: '📖', sort_order: 1, enabled: true },
+      { id: 'math', name: '数学', icon: '🔢', sort_order: 2, enabled: true },
+      { id: 'english', name: '英语', icon: '🔤', sort_order: 3, enabled: true },
+      { id: 'reading', name: '阅读', icon: '📚', sort_order: 4, enabled: true },
+      { id: 'other', name: '其他', icon: '✨', sort_order: 5, enabled: true },
+    ],
+  }
+}

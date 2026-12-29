@@ -1,0 +1,87 @@
+# 小伴学 KidPal 开发与使用说明
+
+## 数据文件
+
+公开仓库只保存不敏感的作业和配置。
+
+### 每日作业 `data/assignments/YYYY-MM-DD.json`
+
+- `schema_version`: 固定为 `1`
+- `date`: `YYYY-MM-DD`
+- `updated_at`: ISO 时间
+- `items[]`:
+  - `id`: 稳定任务 ID，同一天修改作业时不要改已有 ID
+  - `title` / `subject` / `description`
+  - `estimated_minutes`
+  - `points`: 可选；缺省时按积分规则计算
+  - `priority`: `normal` 或 `high`
+  - `sort_order`
+  - `enabled`
+
+### 学科 `data/subjects.json`
+
+包含学科 `id`、`name`、`icon`、`sort_order`、`enabled`。
+
+### 积分规则 `data/config/points-rules.json`
+
+- `normal_task_points`
+- `priority_task_points`
+- `daily_all_complete_points`
+- `focus_reward_points`
+- `focus_minutes`
+
+### 奖励 `data/config/rewards.json`
+
+包含奖励 `id`、`name`、`description`、`category`、`points`、`enabled`、`sort_order`。
+
+## IndexedDB
+
+数据库名：`KidPalLocalDB`，版本 `1`。
+
+| 表 | 用途 |
+|---|---|
+| `taskProgress` | 每项作业的本地完成状态，唯一键 `assignment_date + task_id` |
+| `learningSessions` | 学习会话，使用时间戳计算有效时长 |
+| `pointsLedger` | 积分流水，余额由流水计算 |
+| `rewardsRedemptions` | 奖励兑换记录 |
+| `settings` | 昵称、首次使用日期、计时偏好、备份时间 |
+| `assignmentCache` | 最近一次成功读取的公开作业，供离线查看 |
+
+积分来源标识：
+
+- 任务完成：`task-completion:{date}:{task_id}`
+- 当日全勤：`daily-completion:{date}`
+- 专注奖励：`focus-reward:{session_id}`
+
+新作业只会按 `task_id` 补齐缺失进度，不会清空旧记录或积分流水。
+
+连续学习天数：从今天往前数，当天至少完成 1 项任务才计入；如果今天还没完成，则从昨天开始。
+
+## GitHub Pages
+
+工作流：`.github/workflows/deploy.yml`
+
+- 监听 `main` / `master` 的 push，以及 `workflow_dispatch`
+- Node.js 22 + pnpm
+- 类型检查、测试、构建
+- 生成 `404.html` 和 `.nojekyll`
+- 使用官方 Pages artifact 部署
+
+构建后的 `404.html` 与 `index.html` 相同，因此直接打开或刷新 `/child`、`/parent` 不会白屏。
+
+## iPad 首次使用
+
+1. 用 Safari 打开孩子端地址。
+2. 点分享，选择“添加到主屏幕”。
+3. 从主屏幕打开小伴学，确认今日作业能显示。
+4. 在“我的”里设置昵称，并导出一次学习档案。
+
+首次访问需要网络。之后离线时可查看已缓存的应用和最近一次作业，但系统仍可能清理浏览器存储，所以要定期备份。
+
+## 备份与恢复
+
+1. 孩子端打开“我的”。
+2. 点“导出学习档案”，得到 `kidpal-backup-YYYY-MM-DD.json`。
+3. 恢复时选择该文件，先预览，再选择“合并导入”或“完整恢复”。
+4. 合并导入会跳过相同 ID 和相同积分来源，避免重复加分。
+5. 完整恢复需要两次确认。

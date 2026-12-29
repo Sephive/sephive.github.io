@@ -1,0 +1,212 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { fetchAssignment, fetchPublicCatalog } from '../../shared/services/dataClient'
+import type { AssignmentFile, AssignmentItem, PointsRulesFile, RewardItem, RewardsFile, SubjectsFile } from '../../shared/types/models'
+import { nowIso, shiftDate, todayDate } from '../../shared/utils/datetime'
+import { createTaskId } from '../../shared/utils/ids'
+import { defaultPointsRules, defaultSubjects, validateAssignment, validatePointsRules, validateRewards, validateSubjects } from '../../shared/utils/validate'
+
+const DRAFT_PREFIX = 'kidpal-parent-draft:'
+
+function emptyAssignment(date: string): AssignmentFile {
+  return {
+    schema_version: 1,
+    date,
+    updated_at: nowIso(),
+    items: [],
+  }
+}
+
+function readDraft<T>(key: string): T | null {
+  const raw = localStorage.getItem(key)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export const useParentStore = defineStore('parent', () => {
+  const date = ref(todayDate())
+  const assignment = ref<AssignmentFile>(emptyAssignment(date.value))
+  const subjects = ref<SubjectsFile>(defaultSubjects())
+  const rewards = ref<RewardsFile>({ schema_version: 1, updated_at: nowIso(), items: [] })
+  const rules = ref<PointsRulesFile>(defaultPointsRules())
+  const notice = ref('')
+  const error = ref('')
+  const source = ref<'draft' | 'remote' | 'empty'>('empty')
+
+  const sortedItems = computed(() => assignment.value.items.slice().sort((a, b) => a.sort_order - b.sort_order))
+
+  function persistDraft() {
+    assignment.value.updated_at = nowIso()
+    localStorage.setItem(`${DRAFT_PREFIX}${date.value}`, JSON.stringify(assignment.value))
+  }
+
+  async function loadDate(target = date.value) {
+    date.value = target
+    error.value = ''
+    const draft = readDraft<AssignmentFile>(`${DRAFT_PREFIX}${target}`)
+    if (draft) {
+      assignment.value = validateAssignment(draft, target)
+      source.value = 'draft'
+      return
+    }
+    try {
+      assignment.value = await fetchAssignment(target)
+      source.value = 'remote'
+    } catch {
+      assignment.value = emptyAssignment(target)
+      source.value = 'empty'
+    }
+  }
+
+  async function init() {
+    try {
+      const catalog = await fetchPublicCatalog()
+      subjects.value = catalog.subjects
+      rewards.value = catalog.rewards
+      rules.value = catalog.pointsRules
+    } catch (err) {
+      notice.value = err instanceof Error ? `${err.message}，已载入本地默认配置` : '已载入本地默认配置'
+    }
+    const savedSubjects = readDraft<SubjectsFile>('kidpal-parent-subjects')
+    const savedRewards = readDraft<RewardsFile>('kidpal-parent-rewards')
+    const savedRules = readDraft<PointsRulesFile>('kidpal-parent-rules')
+    if (savedSubjects) subjects.value = validateSubjects(savedSubjects)
+    if (savedRewards) rewards.value = validateRewards(savedRewards)
+    if (savedRules) rules.value = validatePointsRules(savedRules)
+    await loadDate(todayDate())
+  }
+
+  function addTask() {
+    const subject = subjects.value.items.find((item) => item.enabled)?.id || 'other'
+    const sequence = assignment.value.items.length + 1
+    const item: AssignmentItem = {
+      id: createTaskId(date.value, subject, sequence),
+      title: '新的学习任务',
+      subject,
+      description: '',
+      estimated_minutes: 20,
+      points: rules.value.normal_task_points,
+      priority: 'normal',
+      sort_order: sequence,
+      enabled: true,
+    }
+    assignment.value.items.push(item)
+    persistDraft()
+  }
+
+  function updateTask(id: string, patch: Partial<AssignmentItem>) {
+    const item = assignment.value.items.find((task) => task.id === id)
+    if (!item) return
+    Object.assign(item, patch)
+    persistDraft()
+  }
+
+  function removeTask(id: string) {
+    assignment.value.items = assignment.value.items.filter((task) => task.id !== id)
+    assignment.value.items.forEach((task, index) => {
+      task.sort_order = index + 1
+    })
+    persistDraft()
+  }
+
+  function moveTask(id: string, direction: -1 | 1) {
+    const items = sortedItems.value
+    const index = items.findIndex((task) => task.id === id)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= items.length) return
+    const current = items[index]
+    const swap = items[target]
+    const currentOrder = current.sort_order
+    current.sort_order = swap.sort_order
+    swap.sort_order = currentOrder
+    persistDraft()
+  }
+
+  async function copyYesterday() {
+    const yesterday = shiftDate(date.value, -1)
+    try {
+      const previous = readDraft<AssignmentFile>(`${DRAFT_PREFIX}${yesterday}`) || (await fetchAssignment(yesterday))
+      assignment.value = {
+        schema_version: 1,
+        date: date.value,
+        updated_at: nowIso(),
+        items: previous.items.map((item, index) => ({
+          ...item,
+          id: createTaskId(date.value, item.subject, index + 1),
+          sort_order: index + 1,
+        })),
+      }
+      persistDraft()
+      notice.value = `已复制 ${yesterday} 的作业，并生成新的任务 ID`
+    } catch {
+      error.value = '没有找到上一天的作业，无法复制'
+    }
+  }
+
+  function assignmentJson() {
+    return validateAssignment({
+      ...assignment.value,
+      date: date.value,
+      updated_at: nowIso(),
+      items: sortedItems.value.map((item, index) => ({ ...item, sort_order: index + 1 })),
+    }, date.value)
+  }
+
+  function saveSubjects() {
+    subjects.value.updated_at = nowIso()
+    localStorage.setItem('kidpal-parent-subjects', JSON.stringify(subjects.value))
+  }
+
+  function saveRewards() {
+    rewards.value.updated_at = nowIso()
+    localStorage.setItem('kidpal-parent-rewards', JSON.stringify(rewards.value))
+  }
+
+  function saveRules() {
+    rules.value.updated_at = nowIso()
+    localStorage.setItem('kidpal-parent-rules', JSON.stringify(rules.value))
+  }
+
+  function addReward() {
+    const item: RewardItem = {
+      id: `reward-${Date.now()}`,
+      name: '新奖励',
+      description: '',
+      category: 'family',
+      points: 50,
+      enabled: true,
+      sort_order: rewards.value.items.length + 1,
+    }
+    rewards.value.items.push(item)
+    saveRewards()
+  }
+
+  return {
+    date,
+    assignment,
+    subjects,
+    rewards,
+    rules,
+    notice,
+    error,
+    source,
+    sortedItems,
+    init,
+    loadDate,
+    addTask,
+    updateTask,
+    removeTask,
+    moveTask,
+    copyYesterday,
+    assignmentJson,
+    persistDraft,
+    saveSubjects,
+    saveRewards,
+    saveRules,
+    addReward,
+  }
+})

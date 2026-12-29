@@ -1,0 +1,95 @@
+<template>
+  <main v-if="!store.ready" class="page">
+    <p class="muted">正在准备今日学习任务…</p>
+  </main>
+  <main class="page" v-else-if="task">
+    <button class="btn ghost" @click="$router.push('/child')">返回今日任务</button>
+    <section class="card detail">
+      <div class="row space">
+        <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
+        <span class="chip" :class="`status-${status}`">{{ statusLabel(status) }}</span>
+      </div>
+      <h1>{{ task.title }}</h1>
+      <p>{{ task.description || '按自己的节奏完成这项学习。' }}</p>
+      <div class="meta">
+        <div><span>预计时长</span><strong>{{ task.estimated_minutes }} 分钟</strong></div>
+        <div><span>积分奖励</span><strong>{{ points }}</strong></div>
+        <div><span>已学时间</span><strong>{{ formatDuration(learnedSeconds) }}</strong></div>
+      </div>
+
+      <div class="timer card">
+        <p class="muted">{{ session?.focus_mode ? '专注计时中' : '学习计时' }}</p>
+        <div class="clock">{{ formatClock(displaySeconds) }}</div>
+        <label class="row">
+          <input type="checkbox" :checked="focusMode" :disabled="Boolean(session) || status === 'completed'" @change="toggleFocus" />
+          使用 25 分钟专注模式（可选）
+        </label>
+        <div class="actions">
+          <button v-if="status !== 'completed' && !session" class="btn" @click="start">开始学习</button>
+          <button v-if="session?.status === 'running'" class="btn amber" @click="store.pauseTask()">暂停学习</button>
+          <button v-if="session?.status === 'paused' && session.task_id === task.id" class="btn" @click="store.resumeTask()">继续学习</button>
+          <button v-if="session && session.task_id === task.id" class="btn secondary" @click="store.endTask()">结束计时</button>
+          <button v-if="status !== 'completed'" class="btn coral" @click="finish">完成任务</button>
+        </div>
+        <p v-if="status === 'completed'" class="banner ok">这项任务已经完成。再次进入也不会重复发放积分。</p>
+        <p v-if="store.error" class="banner error">{{ store.error }}</p>
+        <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
+      </div>
+    </section>
+  </main>
+  <main v-else class="page">
+    <p class="banner error">没有找到这项任务，可能今日作业已经更新。</p>
+    <router-link class="btn" to="/child">返回首页</router-link>
+  </main>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useChildStore } from '../stores/childStore'
+import { formatClock, formatDuration } from '../../shared/utils/datetime'
+import { resolveTaskPoints } from '../../shared/utils/points'
+import { statusLabel } from '../../shared/services/learningService'
+
+const store = useChildStore()
+const route = useRoute()
+const focusMode = ref(store.settings.preferFocusMode)
+const task = computed(() => store.tasks.find((item) => item.id === route.params.taskId))
+const status = computed(() => (task.value ? store.progressMap[task.value.id]?.status || 'pending' : 'pending'))
+const session = computed(() => {
+  const current = store.activeSession
+  if (!current || !task.value) return null
+  return current.task_id === task.value.id ? current : null
+})
+const points = computed(() => (task.value ? resolveTaskPoints(task.value, store.rules) : 0))
+const learnedSeconds = computed(() => (task.value ? store.progressMap[task.value.id]?.total_duration_seconds || 0 : 0))
+const displaySeconds = computed(() => (session.value ? store.liveSeconds : learnedSeconds.value))
+
+function toggleFocus(event: Event) {
+  focusMode.value = (event.target as HTMLInputElement).checked
+}
+
+async function start() {
+  if (!task.value) return
+  await store.startTask(task.value, focusMode.value)
+}
+
+async function finish() {
+  if (!task.value) return
+  await store.finishTask(task.value)
+}
+</script>
+
+<style scoped>
+.detail { margin-top: 16px; padding: 22px; display: grid; gap: 14px; }
+h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
+.meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.meta div { background: var(--paper); border-radius: 16px; padding: 12px; }
+.meta span { display: block; color: var(--ink-soft); }
+.timer { padding: 18px; background: #17382b; color: #f7f1e6; }
+.clock { font-size: clamp(48px, 10vw, 84px); font-variant-numeric: tabular-nums; }
+.actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (max-width: 720px) {
+  .meta, .actions { grid-template-columns: 1fr; }
+}
+</style>
