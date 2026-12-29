@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
   "date": "2026-12-29",
-  "updated_at": "2026-12-29T08:00:00+08:00",
+  "updated_at": "2026-12-29T10:00:02.953Z",
   "items": [
     {
       "id": "task-20261229-math-001",
-      "title": "完成数学练习册第 25 页",
+      "title": "每日计算",
       "subject": "math",
-      "description": "独立完成，检查计算过程。",
-      "estimated_minutes": 30,
-      "points": 10,
+      "description": "10 分钟计算",
+      "estimated_minutes": 10,
+      "points": 2,
       "priority": "normal",
       "sort_order": 1,
       "enabled": true
     },
     {
       "id": "task-20261229-chinese-001",
-      "title": "朗读课文并摘抄好词好句",
+      "title": "家庭作业",
       "subject": "chinese",
-      "description": "朗读两遍，摘抄 5 个好词和 2 个好句。",
-      "estimated_minutes": 20,
+      "description": "1. 七（二）第二篇阅读\n2. 第 27 课单个词解释，准备默写\n3. 写安慰语(已完成)\n4. 习字册48页 ",
+      "estimated_minutes": 40,
       "points": 10,
       "priority": "normal",
       "sort_order": 2,
@@ -27,14 +27,14 @@
     },
     {
       "id": "task-20261229-english-001",
-      "title": "复习英语单词并完成听写",
+      "title": "新概念课外作业",
       "subject": "english",
-      "description": "先自己读三遍，再请家人听写。",
+      "description": "25 下习题卷 2",
       "estimated_minutes": 20,
-      "points": 20,
+      "points": 10,
       "priority": "high",
       "sort_order": 3,
-      "enabled": true
+      "enabled": false
     },
     {
       "id": "task-20261229-reading-001",
