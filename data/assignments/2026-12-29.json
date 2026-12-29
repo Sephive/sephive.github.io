@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-12-29",
-  "updated_at": "2026-12-29T10:00:02.953Z",
+  "updated_at": "2026-12-29T11:49:03.633Z",
   "items": [
     {
       "id": "task-20261229-math-001",
@@ -45,6 +45,17 @@
       "points": 10,
       "priority": "normal",
       "sort_order": 4,
+      "enabled": true
+    },
+    {
+      "id": "task-20261229-chinese-005",
+      "title": "课内作业",
+      "subject": "math",
+      "description": "补充习题 70、71、74",
+      "estimated_minutes": 5,
+      "points": 2,
+      "priority": "normal",
+      "sort_order": 5,
       "enabled": true
     }
   ]
