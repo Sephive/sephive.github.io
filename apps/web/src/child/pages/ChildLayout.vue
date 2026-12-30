@@ -1,9 +1,10 @@
 <template>
   <div class="child-shell">
     <router-view />
-    <nav class="tabbar">
+    <nav v-if="!playing" class="tabbar">
       <router-link to="/child">今日</router-link>
       <router-link to="/child/progress">进度</router-link>
+      <router-link to="/child/scores">成绩</router-link>
       <router-link to="/child/rewards">奖励</router-link>
       <router-link to="/child/settings">我的</router-link>
     </nav>
@@ -11,12 +12,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useChildStore } from '../stores/childStore'
 import { playTimeUpChime } from '../../shared/utils/sound'
 import { releaseStudyWakeLock, requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
+const route = useRoute()
+const playing = computed(() => route.path.startsWith('/child/play'))
 let timer: number | undefined
 let poller: number | undefined
 const announced = new Set<string>()
@@ -97,9 +101,9 @@ onUnmounted(() => {
   left: 50%;
   bottom: calc(12px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(560px, calc(100% - 24px));
+  width: min(640px, calc(100% - 24px));
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: #fffdf8;
   border: 3px solid var(--line);
   border-radius: 999px;
@@ -112,6 +116,7 @@ onUnmounted(() => {
   place-items: center;
   border-radius: 999px;
   font-weight: 800;
+  font-size: 15px;
 }
 .tabbar a.router-link-active {
   background: #ffb703;

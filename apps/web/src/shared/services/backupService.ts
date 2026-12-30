@@ -21,6 +21,8 @@ export async function exportBackup(): Promise<BackupFile> {
     pointsLedger: await db.pointsLedger.toArray(),
     rewardsRedemptions: await db.rewardsRedemptions.toArray(),
     settings: await db.settings.toArray(),
+    examScores: await db.examScores.toArray(),
+    playSessions: await db.playSessions.toArray(),
   }
   await setSetting('lastBackupAt', backup.exported_at)
   return backup
@@ -41,6 +43,8 @@ export function previewBackup(input: unknown) {
       pointsLedger: backup.pointsLedger.length,
       rewardsRedemptions: backup.rewardsRedemptions.length,
       settings: backup.settings.length,
+      examScores: backup.examScores.length,
+      playSessions: backup.playSessions.length,
       balance: computeBalance(backup.pointsLedger),
     },
   }
@@ -79,7 +83,7 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
 
   await db.transaction(
     'rw',
-    [db.taskProgress, db.learningSessions, db.pointsLedger, db.rewardsRedemptions, db.settings],
+    [db.taskProgress, db.learningSessions, db.pointsLedger, db.rewardsRedemptions, db.settings, db.examScores, db.playSessions],
     async () => {
       if (mode === 'replace') {
         await Promise.all([
@@ -88,6 +92,8 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
           db.pointsLedger.clear(),
           db.rewardsRedemptions.clear(),
           db.settings.clear(),
+          db.examScores.clear(),
+          db.playSessions.clear(),
         ])
       }
 
@@ -132,6 +138,26 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
           continue
         }
         await db.rewardsRedemptions.put(row)
+        imported += 1
+      }
+
+      const existingScores = new Set((await db.examScores.toArray()).map((item) => item.id))
+      for (const row of uniqueById(backup.examScores)) {
+        if (mode === 'merge' && existingScores.has(row.id)) {
+          skipped += 1
+          continue
+        }
+        await db.examScores.put(row)
+        imported += 1
+      }
+
+      const existingPlaySessions = new Set((await db.playSessions.toArray()).map((item) => item.id))
+      for (const row of uniqueById(backup.playSessions)) {
+        if (mode === 'merge' && existingPlaySessions.has(row.id)) {
+          skipped += 1
+          continue
+        }
+        await db.playSessions.put(row)
         imported += 1
       }
 

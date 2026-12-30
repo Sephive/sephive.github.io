@@ -3,6 +3,7 @@ import type { AssignmentFile, AssignmentItem, PointsLedgerEntry, PointsRulesFile
 import { nowIso } from '../utils/datetime'
 import { createId, dailyCompletionSource, focusRewardSource, redemptionSource, taskCompletionSource } from '../utils/ids'
 import { computeBalance, hasSource, resolveTaskPoints } from '../utils/points'
+import { createPlaySession, getOpenPlaySession, isCasualGameReward, PlaySessionError } from './playSessionService'
 
 export class PointsError extends Error {
   constructor(message: string) {
@@ -58,11 +59,11 @@ export async function awardDailyCompletion(options: {
   assignment: AssignmentFile
   rules: PointsRulesFile
 }): Promise<{ awarded: boolean; points: number }> {
-  const enabled = options.assignment.items.filter((item) => item.enabled)
-  if (enabled.length === 0) return { awarded: false, points: 0 }
+  const items = options.assignment.items
+  if (items.length === 0) return { awarded: false, points: 0 }
   const progresses = await db.taskProgress.where('assignment_date').equals(options.date).toArray()
   const completedIds = new Set(progresses.filter((item) => item.status === 'completed').map((item) => item.task_id))
-  const allDone = enabled.every((item) => completedIds.has(item.id))
+  const allDone = items.every((item) => completedIds.has(item.id))
   if (!allDone) return { awarded: false, points: 0 }
 
   const sourceId = dailyCompletionSource(options.date)
@@ -110,17 +111,21 @@ export async function awardFocusReward(options: {
 
 let redeemLock = false
 
-export async function redeemReward(reward: RewardItem): Promise<void> {
+export async function redeemReward(reward: RewardItem): Promise<string> {
   if (redeemLock) throw new PointsError('正在处理兑换，请稍候')
   redeemLock = true
   try {
-    await db.transaction('rw', db.pointsLedger, db.rewardsRedemptions, async () => {
+    if (isCasualGameReward(reward.id) && (await getOpenPlaySession())) {
+      throw new PointsError('还有一次休闲游戏没结束，先玩完再兑换')
+    }
+    let redemptionId = ''
+    await db.transaction('rw', db.pointsLedger, db.rewardsRedemptions, db.playSessions, async () => {
       const ledger = await db.pointsLedger.toArray()
       const balance = computeBalance(ledger)
       if (balance < reward.points) {
         throw new PointsError('积分不足，暂时不能兑换这个奖励')
       }
-      const redemptionId = createId('redeem')
+      redemptionId = createId('redeem')
       const sourceId = redemptionSource(redemptionId)
       if (hasSource(ledger, sourceId)) {
         throw new PointsError('请勿重复提交兑换')
@@ -146,7 +151,16 @@ export async function redeemReward(reward: RewardItem): Promise<void> {
         redeemed_at: nowIso(),
         status: 'completed',
       })
+      if (isCasualGameReward(reward.id)) {
+        try {
+          await createPlaySession(redemptionId)
+        } catch (error) {
+          if (error instanceof PlaySessionError) throw new PointsError(error.message)
+          throw error
+        }
+      }
     })
+    return redemptionId
   } finally {
     redeemLock = false
   }

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T08:00:00+08:00",
+  "updated_at": "2026-12-30T14:00:00+08:00",
   "items": [
     {
       "id": "reward-weekend-activity",
@@ -22,10 +22,10 @@
     },
     {
       "id": "reward-extra-game",
-      "name": "额外游戏时间",
-      "description": "获得一段额外的游戏时间，具体时长由家长确认。",
+      "name": "5 分钟休闲游戏",
+      "description": "兑换后可以选择破核或小侦探记忆卡，限时 5 分钟。时间到会自动退出，再玩需要重新兑换。",
       "category": "play",
-      "points": 120,
+      "points": 10,
       "enabled": true,
       "sort_order": 3
     },

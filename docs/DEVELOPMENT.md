@@ -16,7 +16,9 @@
   - `points`: 可选；缺省时按积分规则计算
   - `priority`: `normal` 或 `high`
   - `sort_order`
-  - `enabled`
+  - `enabled`: 兼容旧文件保留；家长端添加的作业一律显示给孩子，保存时写为 `true`
+
+本地开发时，家长端「今日作业」页可以点「保存作业」，直接写入 `data/assignments/YYYY-MM-DD.json`。发布到 GitHub Pages 仍需提交并推送这些文件。
 
 ### 学科 `data/subjects.json`
 
@@ -34,9 +36,11 @@
 
 包含奖励 `id`、`name`、`description`、`category`、`points`、`enabled`、`sort_order`。
 
+`reward-extra-game` 是孩子端的「5 分钟休闲游戏」，默认 10 积分。兑换后可选择 `破核` 或 `小侦探记忆卡`，游戏文件在 `apps/web/public/games/`。
+
 ## IndexedDB
 
-数据库名：`KidPalLocalDB`，版本 `1`。
+数据库名：`KidPalLocalDB`，版本 `3`。
 
 | 表 | 用途 |
 |---|---|
@@ -46,6 +50,8 @@
 | `rewardsRedemptions` | 奖励兑换记录 |
 | `settings` | 昵称、首次使用日期、计时偏好、备份时间 |
 | `assignmentCache` | 最近一次成功读取的公开作业，供离线查看 |
+| `examScores` | 孩子端记录的考试成绩，仅保存在本机 |
+| `playSessions` | 休闲游戏通行证。兑换后可玩 5 分钟，到时结束，需再次兑换 |
 
 积分来源标识：
 
@@ -56,6 +62,8 @@
 新作业只会按 `task_id` 补齐缺失进度，不会清空旧记录或积分流水。
 
 连续学习天数：从今天往前数，当天至少完成 1 项任务才计入；如果今天还没完成，则从昨天开始。
+
+孩子端首页昵称下方会显示每日一句。优先读取免费的今日诗词接口，失败时改用古诗词·一言；同一天会缓存在本机，网络不可用时显示「今天也一起加油」。
 
 ## GitHub Pages
 

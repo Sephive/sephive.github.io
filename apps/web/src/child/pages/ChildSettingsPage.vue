@@ -15,7 +15,7 @@
 
     <section class="card panel">
       <h2>本地存储状态</h2>
-      <p>学习记录、积分和兑换记录只保存在这台设备的浏览器里，不会上传到 GitHub。</p>
+      <p>学习记录、考试成绩、积分、兑换记录和休闲游戏通行证只保存在这台设备的浏览器里，不会上传到 GitHub。</p>
       <p>已用空间：{{ formatBytes(storage.usage) }} / {{ formatBytes(storage.quota) }}</p>
       <p>持久化授权：{{ storage.persisted ? '已获得' : '未获得，系统仍可能清理浏览器数据' }}</p>
       <p>上次备份：{{ store.settings.lastBackupAt || '还没有备份' }}</p>
@@ -30,7 +30,7 @@
         <input type="file" accept="application/json" @change="onFile" />
       </label>
       <div v-if="preview" class="banner">
-        将导入 {{ preview.summary.taskProgress }} 条进度、{{ preview.summary.pointsLedger }} 条积分流水，备份余额 {{ preview.summary.balance }}。
+        将导入 {{ preview.summary.taskProgress }} 条进度、{{ preview.summary.examScores }} 条成绩、{{ preview.summary.pointsLedger }} 条积分流水，备份余额 {{ preview.summary.balance }}。
         导入可能影响现有记录。
       </div>
       <div class="row" v-if="preview">

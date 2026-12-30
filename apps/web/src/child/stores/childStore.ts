@@ -17,12 +17,14 @@ import {
   syncAssignmentProgress,
 } from '../../shared/services/learningService'
 import { getPointsSummary, redeemReward } from '../../shared/services/pointsService'
+import { getOpenPlaySession } from '../../shared/services/playSessionService'
 import { loadChildSettings, saveFocusPreference, saveNickname } from '../../shared/services/settingsService'
 import type {
   AssignmentFile,
   AssignmentItem,
   ChildSettings,
   LearningSession,
+  PlaySession,
   PointsRulesFile,
   RewardItem,
   RewardsFile,
@@ -57,10 +59,10 @@ export const useChildStore = defineStore('child', () => {
   const nowTick = ref(Date.now())
   const stats = ref<Awaited<ReturnType<typeof getStudyStats>> | null>(null)
   const redemptions = ref<Awaited<ReturnType<typeof loadRedemptions>>>([])
+  const playSession = ref<PlaySession | null>(null)
 
   const tasks = computed(() =>
     (assignment.value?.items || [])
-      .filter((item) => item.enabled)
       .slice()
       .sort((a, b) => a.sort_order - b.sort_order),
   )
@@ -111,6 +113,7 @@ export const useChildStore = defineStore('child', () => {
     activeSession.value = (await getActiveSession()) || null
     stats.value = await getStudyStats(date.value)
     redemptions.value = await loadRedemptions()
+    playSession.value = await getOpenPlaySession()
     settings.value = await loadChildSettings()
   }
 
@@ -248,6 +251,8 @@ export const useChildStore = defineStore('child', () => {
     activeSession,
     stats,
     redemptions,
+    playSession,
+    nowTick,
     tasks,
     taskGroups,
     completedCount,

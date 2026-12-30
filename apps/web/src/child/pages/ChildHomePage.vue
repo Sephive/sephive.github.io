@@ -1,40 +1,37 @@
 <template>
   <main class="page">
-    <header class="hero card">
-      <div class="hero-top">
-        <div>
-          <p class="muted">{{ displayDate }}</p>
-          <h1>{{ store.settings.nickname }}，今天也一起加油</h1>
+    <header class="hero">
+      <div class="profile">
+        <ChildAvatar />
+        <div class="profile-main">
+          <h1>{{ store.settings.nickname }}</h1>
+          <div class="profile-meta">
+            <span class="muted">{{ displayDate }}</span>
+            <WeatherBadge compact />
+          </div>
         </div>
-        <WeatherBadge />
+        <router-link class="progress-btn" to="/child/progress">查看学习动态</router-link>
       </div>
+      <p class="subtitle" :title="quoteTitle">{{ dailyQuote }}</p>
 
       <section class="honor">
-        <p class="honor-title">今日光荣榜</p>
-        <div class="stats">
-          <div class="medal progress">
-            <span>完成进度</span>
-            <strong>{{ store.completedCount }}/{{ store.tasks.length }}</strong>
-          </div>
-          <div class="medal time">
-            <span>今日学习</span>
-            <strong>{{ formatDuration(todaySeconds) }}</strong>
-          </div>
-          <div class="medal points">
-            <span>可用积分</span>
-            <strong>{{ store.points.balance }}</strong>
-          </div>
-          <div class="medal earned">
-            <span>今日获得</span>
-            <strong>+{{ store.todayEarned }}</strong>
-          </div>
+        <div class="stat">
+          <strong>{{ store.todayEarned }}</strong>
+          <span>今日积分</span>
+        </div>
+        <div class="stat">
+          <strong>{{ store.points.balance }}</strong>
+          <span>可用积分</span>
+        </div>
+        <div class="stat">
+          <strong>{{ store.points.earned }}</strong>
+          <span>累计积分</span>
+        </div>
+        <div class="stat">
+          <strong>{{ badgeCount }} <i class="medal-icon" aria-hidden="true">🏅</i></strong>
+          <span>达人徽章</span>
         </div>
       </section>
-
-      <div class="row space">
-        <router-link class="btn amber" to="/child/rewards">去奖励中心</router-link>
-        <button class="btn ghost" @click="store.loadAssignment()">刷新作业</button>
-      </div>
     </header>
 
     <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
@@ -42,62 +39,113 @@
     <p v-if="store.error" class="banner error">{{ store.error }}</p>
     <p v-if="!store.ready || store.loading" class="muted">正在读取今日作业…</p>
 
-    <section v-for="group in store.taskGroups" :key="group.subject.id" class="subject-block">
-      <header class="subject-head">
-        <h2>{{ group.subject.icon }} {{ group.subject.name }}</h2>
-        <span>{{ groupDone(group.tasks) }}/{{ group.tasks.length }} 完成</span>
+    <section class="homework">
+      <header class="homework-head">
+        <h2>今日作业</h2>
+        <div class="homework-tools">
+          <span>{{ store.completedCount }}/{{ store.tasks.length }}</span>
+          <button class="refresh" type="button" @click="store.loadAssignment()">刷新</button>
+        </div>
       </header>
       <article
-        v-for="task in group.tasks"
+        v-for="task in orderedTasks"
         :key="task.id"
-        class="task card"
+        class="task-row"
         :class="`tone-${statusOf(task.id)}`"
         @click="openTask(task.id)"
       >
-        <div class="row space">
-          <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
-          <span class="chip" :class="`status-${statusOf(task.id)}`">{{ statusLabel(statusOf(task.id)) }}</span>
+        <span class="check" :class="{ done: statusOf(task.id) === 'completed' }">
+          {{ statusOf(task.id) === 'completed' ? '✓' : '' }}
+        </span>
+        <div class="task-main">
+          <strong>{{ task.title }}</strong>
+          <div class="meta">
+            <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
+            <span v-if="task.priority === 'high'" class="chip high">重点</span>
+            <span class="chip">{{ task.estimated_minutes }}分</span>
+            <span class="chip">{{ taskPoints(task) }} 积分</span>
+            <span v-if="statusOf(task.id) === 'completed'" class="chip used">用时 {{ formatDuration(durationOf(task.id)) }}</span>
+          </div>
+          <p v-if="task.description" class="desc">{{ task.description }}</p>
         </div>
-        <h3>{{ task.title }}</h3>
-        <p class="muted prewrap">{{ task.description }}</p>
-        <div class="row space">
-          <span>预计 {{ task.estimated_minutes }} 分钟</span>
-          <strong>{{ taskPoints(task) }} 积分</strong>
-        </div>
-        <button class="btn block" @click.stop="openTask(task.id)">
-          {{ statusOf(task.id) === 'completed' ? '查看完成情况' : '开始学习' }}
+        <button class="btn start" :class="{ done: statusOf(task.id) === 'completed' }" @click.stop="openTask(task.id)">
+          {{ actionLabel(task.id) }}
         </button>
       </article>
+      <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或请家长确认是否已经上传。</p>
     </section>
-    <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或请家长确认是否已经上传。</p>
+
+    <section class="links card">
+      <h2>友情链接</h2>
+      <p class="muted">学完今日任务后，也可以去这些学习网站看看。</p>
+      <div class="link-grid">
+        <a
+          v-for="link in friendLinks"
+          :key="link.id"
+          class="link-card"
+          :href="link.url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="link-icon">{{ link.icon }}</span>
+          <strong>{{ link.name }}</strong>
+          <span class="muted">{{ link.description }}</span>
+        </a>
+      </div>
+    </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useChildStore } from '../stores/childStore'
 import { formatDisplayDate, formatDuration } from '../../shared/utils/datetime'
 import { resolveTaskPoints } from '../../shared/utils/points'
-import { statusLabel } from '../../shared/services/learningService'
 import type { AssignmentItem, TaskStatus } from '../../shared/types/models'
 import WeatherBadge from '../components/WeatherBadge.vue'
+import ChildAvatar from '../components/ChildAvatar.vue'
+import { friendLinks } from '../data/friendLinks'
+import { DAILY_QUOTE_FALLBACK, loadDailyQuote } from '../../shared/services/dailyQuoteService'
 
 const store = useChildStore()
 const router = useRouter()
 const displayDate = computed(() => formatDisplayDate(store.date))
-const todaySeconds = computed(() => store.stats?.todaySeconds || 0)
+const badgeCount = computed(() => store.stats?.streak || 0)
+const dailyQuote = ref(DAILY_QUOTE_FALLBACK)
+const quoteTitle = ref('每日一句')
+const orderedTasks = computed(() =>
+  store.tasks.slice().sort((a, b) => {
+    const aDone = statusOf(a.id) === 'completed' ? 1 : 0
+    const bDone = statusOf(b.id) === 'completed' ? 1 : 0
+    if (aDone !== bDone) return aDone - bDone
+    return a.sort_order - b.sort_order
+  }),
+)
+
+onMounted(async () => {
+  const quote = await loadDailyQuote(store.date)
+  dailyQuote.value = quote.text
+  quoteTitle.value = [quote.author, quote.title].filter(Boolean).join(' · ') || '每日一句'
+})
 
 function statusOf(taskId: string): TaskStatus {
   return store.progressMap[taskId]?.status || 'pending'
 }
 
-function groupDone(tasks: AssignmentItem[]) {
-  return tasks.filter((task) => statusOf(task.id) === 'completed').length
+function durationOf(taskId: string) {
+  return store.progressMap[taskId]?.total_duration_seconds || 0
 }
 
 function taskPoints(task: AssignmentItem) {
   return resolveTaskPoints(task, store.rules)
+}
+
+function actionLabel(taskId: string) {
+  const status = statusOf(taskId)
+  if (status === 'completed') return '已完成'
+  if (status === 'in_progress' || status === 'paused') return '继续'
+  return '开始学习'
 }
 
 function openTask(taskId: string) {
@@ -107,60 +155,188 @@ function openTask(taskId: string) {
 
 <style scoped>
 .hero {
-  padding: 22px;
   display: grid;
-  gap: 16px;
-  background:
-    radial-gradient(circle at 92% 18%, #ffe08a 0 28px, transparent 29px),
-    #fffdf8;
+  gap: 10px;
+  padding: 4px 2px 0;
 }
-.hero-top {
+.profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+.profile-main { min-width: 0; display: grid; gap: 4px; }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
+.subtitle {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.profile-meta {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
-h1 { margin: 6px 0 0; font-size: clamp(28px, 5vw, 42px); }
+.progress-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #f08a1a;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #c56a0d;
+  white-space: nowrap;
+}
 .honor {
-  padding: 16px;
-  border: 3px solid var(--line);
-  border-radius: 24px;
-  background: linear-gradient(180deg, #ffe08a, #ffb703);
-}
-.honor-title {
-  margin: 0 0 12px;
-  font-family: "ZCOOL XiaoWei", serif;
-  font-size: 28px;
-}
-.stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  padding: 14px 6px;
+  border-radius: 22px;
+  background: #fff6e8;
 }
-.medal {
-  background: #fffdf8;
-  border: 3px solid var(--line);
-  border-radius: 18px;
-  padding: 12px;
+.stat {
   text-align: center;
+  padding: 0 6px;
+  border-right: 1px solid #ead9c4;
 }
-.medal span { display: block; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
-.medal strong { display: block; margin-top: 6px; font-size: 28px; }
-.subject-block { margin-top: 22px; display: grid; gap: 12px; }
-.subject-head {
+.stat:last-child { border-right: 0; }
+.stat strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #f08a1a;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 800;
+}
+.stat span {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.medal-icon { font-style: normal; font-size: 16px; }
+.homework { margin-top: 14px; display: grid; gap: 8px; }
+.homework-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.subject-head h2 { margin: 0; font-size: 28px; }
-.task { padding: 18px; display: grid; gap: 10px; }
-.task h3 { margin: 0; font-size: 26px; }
-.tone-pending { background: #fffdf8; }
+.homework-head h2 { margin: 0; font-size: 24px; }
+.homework-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.refresh {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.task-row {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 3px solid var(--line);
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 0 3px 0 rgba(58, 42, 34, 0.1);
+}
+.task-main { min-width: 0; display: grid; gap: 4px; }
+.task-main strong { font-size: 18px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+.chip.high { background: #ffd0c8; }
+.chip.used { background: #d9f2df; }
+.desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.check {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  font-weight: 800;
+}
+.check.done { background: #2f8f4e; color: #fff; }
+.start { min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.start.done { background: #d9f2df; color: var(--forest-deep); box-shadow: none; }
 .tone-in_progress { background: #fff3c4; }
 .tone-paused { background: #ffe0b0; }
-.tone-completed { background: #d9f2df; }
-.empty { padding: 24px; margin-top: 18px; }
+.tone-completed { background: #eef8ef; }
+.empty { padding: 16px; }
+.links { margin-top: 16px; padding: 14px; display: grid; gap: 8px; }
+.links h2 { margin: 0; font-size: 22px; }
+.link-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.link-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  background: #eef8ff;
+}
+.link-icon { font-size: 22px; }
+.link-card strong { font-size: 16px; }
 @media (max-width: 800px) {
-  .hero-top, .stats { grid-template-columns: 1fr; display: grid; }
+  .hero { gap: 10px; padding: 0; }
+  .profile {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: start;
+  }
+  .progress-btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  h1 { font-size: 22px; }
+  .subtitle { font-size: 14px; }
+  .honor { padding: 12px 2px; border-radius: 18px; }
+  .stat strong { font-size: 22px; }
+  .stat span { font-size: 12px; margin-top: 6px; }
+  .link-grid { grid-template-columns: 1fr; }
+  .task-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .task-main strong { font-size: 16px; }
+  .desc { display: none; }
+  .meta { flex-wrap: nowrap; gap: 4px; overflow: hidden; }
+  .chip { min-height: 20px; padding: 1px 6px; font-size: 11px; }
+  .start {
+    grid-column: auto;
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
 }
 </style>

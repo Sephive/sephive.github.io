@@ -1,7 +1,9 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   AssignmentCacheRecord,
+  ExamScore,
   LearningSession,
+  PlaySession,
   PointsLedgerEntry,
   RewardRedemption,
   SettingRecord,
@@ -15,6 +17,8 @@ export class KidPalLocalDB extends Dexie {
   rewardsRedemptions!: Table<RewardRedemption, string>
   settings!: Table<SettingRecord, string>
   assignmentCache!: Table<AssignmentCacheRecord, string>
+  examScores!: Table<ExamScore, string>
+  playSessions!: Table<PlaySession, string>
 
   constructor() {
     super('KidPalLocalDB')
@@ -25,6 +29,25 @@ export class KidPalLocalDB extends Dexie {
       rewardsRedemptions: 'id, reward_id, redeemed_at, status',
       settings: 'key',
       assignmentCache: 'date, fetched_at',
+    })
+    this.version(2).stores({
+      taskProgress: 'id, assignment_date, task_id, status, [assignment_date+task_id]',
+      learningSessions: 'id, task_id, assignment_date, status, created_at',
+      pointsLedger: 'id, type, source_id, created_at',
+      rewardsRedemptions: 'id, reward_id, redeemed_at, status',
+      settings: 'key',
+      assignmentCache: 'date, fetched_at',
+      examScores: 'id, exam_date, subject, created_at',
+    })
+    this.version(3).stores({
+      taskProgress: 'id, assignment_date, task_id, status, [assignment_date+task_id]',
+      learningSessions: 'id, task_id, assignment_date, status, created_at',
+      pointsLedger: 'id, type, source_id, created_at',
+      rewardsRedemptions: 'id, reward_id, redeemed_at, status',
+      settings: 'key',
+      assignmentCache: 'date, fetched_at',
+      examScores: 'id, exam_date, subject, created_at',
+      playSessions: 'id, redemption_id, status, created_at',
     })
   }
 }

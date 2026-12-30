@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
+import { saveAssignmentPlugin } from './server/saveAssignmentPlugin'
 
 function resolveBase() {
   if (process.env.VITE_BASE) {
@@ -18,9 +19,10 @@ export default defineConfig({
   base,
   plugins: [
     vue(),
+    saveAssignmentPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'avatars/child-avatar.jpg'],
       manifest: {
         name: '小伴学 KidPal',
         short_name: '小伴学',
@@ -54,7 +56,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: `${base}index.html`,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
-        navigateFallbackDenylist: [/\/data\//],
+        navigateFallbackDenylist: [/\/data\//, /\/games\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/data/') && url.pathname.endsWith('.json'),

@@ -108,6 +108,19 @@ export interface RewardRedemption {
   status: 'completed' | 'cancelled'
 }
 
+export type PlaySessionStatus = 'ready' | 'playing' | 'ended'
+
+export interface PlaySession {
+  id: string
+  redemption_id: string
+  status: PlaySessionStatus
+  game_id: string | null
+  started_at: string | null
+  ended_at: string | null
+  duration_seconds: number
+  created_at: string
+}
+
 export interface SettingRecord {
   key: string
   value: unknown
@@ -117,6 +130,18 @@ export interface AssignmentCacheRecord {
   date: string
   payload: AssignmentFile
   fetched_at: string
+}
+
+export interface ExamScore {
+  id: string
+  exam_date: string
+  subject: string
+  title: string
+  score: number
+  full_score: number
+  note: string
+  created_at: string
+  updated_at: string
 }
 
 export interface ChildSettings {
@@ -135,6 +160,8 @@ export interface BackupFile {
   pointsLedger: PointsLedgerEntry[]
   rewardsRedemptions: RewardRedemption[]
   settings: SettingRecord[]
+  examScores: ExamScore[]
+  playSessions: PlaySession[]
 }
 
 export interface PublicCatalog {

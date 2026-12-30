@@ -17,6 +17,13 @@ function emptyAssignment(date: string): AssignmentFile {
   }
 }
 
+function showAllTasks(file: AssignmentFile): AssignmentFile {
+  return {
+    ...file,
+    items: file.items.map((item) => ({ ...item, enabled: true })),
+  }
+}
+
 function readDraft<T>(key: string): T | null {
   const raw = localStorage.getItem(key)
   if (!raw) return null
@@ -61,12 +68,12 @@ export const useParentStore = defineStore('parent', () => {
     error.value = ''
     const draft = readDraft<AssignmentFile>(`${DRAFT_PREFIX}${target}`)
     if (draft) {
-      assignment.value = validateAssignment(draft, target)
+      assignment.value = showAllTasks(validateAssignment(draft, target))
       source.value = 'draft'
       return
     }
     try {
-      assignment.value = await fetchAssignment(target)
+      assignment.value = showAllTasks(await fetchAssignment(target))
       source.value = 'remote'
     } catch {
       assignment.value = emptyAssignment(target)
@@ -92,29 +99,32 @@ export const useParentStore = defineStore('parent', () => {
     await loadDate(todayDate())
   }
 
-  function addTask(subjectId?: string) {
-    const subject = subjectId || subjects.value.items.find((item) => item.enabled)?.id || 'other'
+  function addTask(subjectOrInput?: string | Partial<AssignmentItem>) {
+    const input = typeof subjectOrInput === 'string' ? { subject: subjectOrInput } : subjectOrInput || {}
+    const subject = input.subject || subjects.value.items.find((item) => item.enabled)?.id || 'other'
     const sequence = nextSubjectSequence(assignment.value.items.map((item) => item.id), date.value, subject)
     const subjectName = subjects.value.items.find((item) => item.id === subject)?.name || '学习'
     const item: AssignmentItem = {
       id: createTaskId(date.value, subject, sequence),
-      title: `${subjectName}任务 ${sequence}`,
+      title: input.title?.trim() || `${subjectName}任务 ${sequence}`,
       subject,
-      description: '',
-      estimated_minutes: 20,
-      points: rules.value.normal_task_points,
-      priority: 'normal',
+      description: input.description || '',
+      estimated_minutes: input.estimated_minutes && input.estimated_minutes > 0 ? input.estimated_minutes : 20,
+      points: input.points ?? (input.priority === 'high' ? rules.value.priority_task_points : rules.value.normal_task_points),
+      priority: input.priority === 'high' ? 'high' : 'normal',
       sort_order: assignment.value.items.length + 1,
       enabled: true,
     }
     assignment.value.items.push(item)
     persistDraft()
+    return item
   }
 
   function updateTask(id: string, patch: Partial<AssignmentItem>) {
     const item = assignment.value.items.find((task) => task.id === id)
     if (!item) return
     Object.assign(item, patch)
+    item.enabled = true
     persistDraft()
   }
 
@@ -152,6 +162,7 @@ export const useParentStore = defineStore('parent', () => {
           ...item,
           id: createTaskId(date.value, item.subject, index + 1),
           sort_order: index + 1,
+          enabled: true,
         })),
       }
       persistDraft()
@@ -166,7 +177,7 @@ export const useParentStore = defineStore('parent', () => {
       ...assignment.value,
       date: date.value,
       updated_at: nowIso(),
-      items: sortedItems.value.map((item, index) => ({ ...item, sort_order: index + 1 })),
+      items: sortedItems.value.map((item, index) => ({ ...item, sort_order: index + 1, enabled: true })),
     }, date.value)
   }
 

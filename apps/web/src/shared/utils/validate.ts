@@ -2,6 +2,8 @@ import type {
   AssignmentFile,
   AssignmentItem,
   BackupFile,
+  ExamScore,
+  PlaySession,
   PointsRulesFile,
   RewardItem,
   RewardsFile,
@@ -147,6 +149,45 @@ export function validateRewards(input: unknown): RewardsFile {
   }
 }
 
+export function validateExamScore(input: unknown, index = 0): ExamScore {
+  if (!isRecord(input)) throw new DataValidationError(`成绩 ${index} 格式错误`)
+  const examDate = requireString(input.exam_date, `examScores[${index}].exam_date`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+    throw new DataValidationError('考试日期必须是 YYYY-MM-DD')
+  }
+  const score = requireNumber(input.score, `examScores[${index}].score`)
+  const fullScore = requireNumber(input.full_score, `examScores[${index}].full_score`)
+  if (fullScore <= 0) throw new DataValidationError('满分必须大于 0')
+  if (score < 0) throw new DataValidationError('得分不能小于 0')
+  if (score > fullScore) throw new DataValidationError('得分不能超过满分')
+  return {
+    id: requireString(input.id, `examScores[${index}].id`),
+    exam_date: examDate,
+    subject: requireString(input.subject, `examScores[${index}].subject`),
+    title: requireString(input.title, `examScores[${index}].title`),
+    score,
+    full_score: fullScore,
+    note: typeof input.note === 'string' ? input.note : '',
+    created_at: typeof input.created_at === 'string' ? input.created_at : new Date().toISOString(),
+    updated_at: typeof input.updated_at === 'string' ? input.updated_at : new Date().toISOString(),
+  }
+}
+
+export function validatePlaySession(input: unknown, index = 0): PlaySession {
+  if (!isRecord(input)) throw new DataValidationError(`休闲游戏记录 ${index} 格式错误`)
+  const status = input.status === 'playing' || input.status === 'ended' ? input.status : 'ready'
+  return {
+    id: requireString(input.id, `playSessions[${index}].id`),
+    redemption_id: requireString(input.redemption_id, `playSessions[${index}].redemption_id`),
+    status,
+    game_id: typeof input.game_id === 'string' ? input.game_id : null,
+    started_at: typeof input.started_at === 'string' ? input.started_at : null,
+    ended_at: typeof input.ended_at === 'string' ? input.ended_at : null,
+    duration_seconds: typeof input.duration_seconds === 'number' ? input.duration_seconds : 300,
+    created_at: typeof input.created_at === 'string' ? input.created_at : new Date().toISOString(),
+  }
+}
+
 export function validateBackup(input: unknown): BackupFile {
   if (!isRecord(input)) throw new DataValidationError('备份文件必须是对象')
   requireSchema(input)
@@ -154,6 +195,12 @@ export function validateBackup(input: unknown): BackupFile {
   for (const key of requiredArrays) {
     if (!Array.isArray(input[key])) throw new DataValidationError(`备份缺少 ${key}`)
   }
+  const examScores = Array.isArray(input.examScores)
+    ? input.examScores.map((item, index) => validateExamScore(item, index))
+    : []
+  const playSessions = Array.isArray(input.playSessions)
+    ? input.playSessions.map((item, index) => validatePlaySession(item, index))
+    : []
   return {
     schema_version: 1,
     exported_at: typeof input.exported_at === 'string' ? input.exported_at : new Date().toISOString(),
@@ -162,6 +209,8 @@ export function validateBackup(input: unknown): BackupFile {
     pointsLedger: input.pointsLedger as BackupFile['pointsLedger'],
     rewardsRedemptions: input.rewardsRedemptions as BackupFile['rewardsRedemptions'],
     settings: input.settings as BackupFile['settings'],
+    examScores,
+    playSessions,
   }
 }
 

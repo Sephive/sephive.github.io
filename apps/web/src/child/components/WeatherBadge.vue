@@ -1,5 +1,5 @@
 <template>
-  <div class="weather" :title="hint">
+  <div class="weather" :class="{ compact }" :title="hint">
     <span class="icon">{{ weather?.icon || '🌈' }}</span>
     <div>
       <strong>{{ weather ? `${weather.temperature}°` : '--' }}</strong>
@@ -11,6 +11,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { fetchLocalWeather, type WeatherSnapshot } from '../../shared/services/weatherService'
+
+withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 
 const weather = ref<WeatherSnapshot | null>(null)
 const hint = ref('天气读取中')
@@ -40,4 +42,20 @@ onMounted(async () => {
 .icon { font-size: 28px; }
 strong { display: block; font-size: 22px; line-height: 1; }
 small { color: var(--ink-soft); font-weight: 700; }
+.weather.compact {
+  min-width: 0;
+  padding: 4px 8px;
+  border-width: 2px;
+  border-radius: 999px;
+  box-shadow: none;
+  background: #fff8ee;
+}
+.weather.compact .icon { font-size: 18px; }
+.weather.compact strong { font-size: 14px; }
+.weather.compact small { font-size: 11px; }
+@media (max-width: 800px) {
+  .weather.compact { padding: 4px 8px; gap: 4px; }
+  .weather.compact small { display: none; }
+  .weather.compact strong { font-size: 13px; }
+}
 </style>
