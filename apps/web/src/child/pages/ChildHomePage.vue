@@ -39,11 +39,39 @@
     <p v-if="store.error" class="banner error">{{ store.error }}</p>
     <p v-if="!store.ready || store.loading" class="muted">正在读取今日作业…</p>
 
+    <section v-if="store.ready && !store.loading && store.tasks.length" class="action-card card">
+      <template v-if="nextTask">
+        <div class="action-copy">
+          <p class="action-label">下一步</p>
+          <h2>{{ nextTask.title }}</h2>
+          <div class="action-meta">
+            <span class="chip">{{ store.subjectIcon(nextTask.subject) }} {{ store.subjectName(nextTask.subject) }}</span>
+            <span v-if="nextTask.priority === 'high'" class="chip high">重点</span>
+            <span class="chip">预计 {{ nextTask.estimated_minutes }} 分</span>
+            <span class="chip">{{ taskPoints(nextTask) }} 积分</span>
+          </div>
+          <p class="remain">今日还剩 {{ remainingMinutes }} 分钟预计作业</p>
+        </div>
+        <button class="btn action-btn" :disabled="startingNext" @click="startNext">
+          {{ startingNext ? '准备中…' : nextActionLabel }}
+        </button>
+      </template>
+      <template v-else>
+        <div class="action-copy">
+          <p class="action-label">今日完成</p>
+          <h2>今天的作业都完成了</h2>
+          <p class="remain">可以去看看奖励，或再复习一下今天学过的内容。</p>
+        </div>
+        <router-link class="btn action-btn amber" to="/child/rewards">去看奖励</router-link>
+      </template>
+    </section>
+
     <section class="homework">
       <header class="homework-head">
         <h2>今日作业</h2>
         <div class="homework-tools">
           <span>{{ store.completedCount }}/{{ store.tasks.length }}</span>
+          <span v-if="remainingMinutes > 0" class="remain-chip">剩余约 {{ remainingMinutes }} 分</span>
           <button class="refresh" type="button" @click="store.loadAssignment()">刷新</button>
         </div>
       </header>
@@ -75,17 +103,21 @@
       <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或请家长确认是否已经上传。</p>
     </section>
 
-    <section class="links card">
+    <section class="links card" :class="{ locked: !linksUnlocked }">
       <h2>友情链接</h2>
-      <p class="muted">学完今日任务后，也可以去这些学习网站看看。</p>
-      <div class="link-grid">
+      <p class="muted">{{ linksHint }}</p>
+      <div class="link-grid" :aria-disabled="!linksUnlocked">
         <a
           v-for="link in friendLinks"
           :key="link.id"
           class="link-card"
-          :href="link.url"
-          target="_blank"
-          rel="noopener noreferrer"
+          :class="{ locked: !linksUnlocked }"
+          :href="linksUnlocked ? link.url : undefined"
+          :target="linksUnlocked ? '_blank' : undefined"
+          :rel="linksUnlocked ? 'noopener noreferrer' : undefined"
+          :tabindex="linksUnlocked ? undefined : -1"
+          :aria-disabled="!linksUnlocked"
+          @click="onFriendLinkClick($event)"
         >
           <span class="link-icon">{{ link.icon }}</span>
           <strong>{{ link.name }}</strong>
@@ -107,6 +139,8 @@ import WeatherBadge from '../components/WeatherBadge.vue'
 import ChildAvatar from '../components/ChildAvatar.vue'
 import { friendLinks } from '../data/friendLinks'
 import { DAILY_QUOTE_FALLBACK, loadDailyQuote } from '../../shared/services/dailyQuoteService'
+import { unlockAudio } from '../../shared/utils/sound'
+import { requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
 const router = useRouter()
@@ -114,6 +148,7 @@ const displayDate = computed(() => formatDisplayDate(store.date))
 const badgeCount = computed(() => store.stats?.streak || 0)
 const dailyQuote = ref(DAILY_QUOTE_FALLBACK)
 const quoteTitle = ref('每日一句')
+const startingNext = ref(false)
 const orderedTasks = computed(() =>
   store.tasks.slice().sort((a, b) => {
     const aDone = statusOf(a.id) === 'completed' ? 1 : 0
@@ -121,6 +156,37 @@ const orderedTasks = computed(() =>
     if (aDone !== bDone) return aDone - bDone
     return a.sort_order - b.sort_order
   }),
+)
+const nextTask = computed(() => {
+  const active = store.activeSession
+  if (active) {
+    const current = store.tasks.find((task) => task.id === active.task_id)
+    if (current && statusOf(current.id) !== 'completed') return current
+  }
+  return orderedTasks.value.find((task) => statusOf(task.id) !== 'completed') || null
+})
+const remainingMinutes = computed(() =>
+  store.tasks
+    .filter((task) => statusOf(task.id) !== 'completed')
+    .reduce((sum, task) => sum + task.estimated_minutes, 0),
+)
+const nextActionLabel = computed(() => {
+  if (!nextTask.value) return '立即开始'
+  const status = statusOf(nextTask.value.id)
+  if (status === 'in_progress' || status === 'paused' || store.activeSession?.task_id === nextTask.value.id) {
+    return '继续学习'
+  }
+  return '立即开始'
+})
+const linksUnlocked = computed(() => {
+  if (!store.ready || store.loading) return false
+  if (store.tasks.length === 0) return true
+  return store.completedCount >= store.tasks.length
+})
+const linksHint = computed(() =>
+  linksUnlocked.value
+    ? '今日任务已完成，可以去这些学习网站看看。'
+    : '先完成今日全部作业，完成后才能打开这些学习网站。',
 )
 
 onMounted(async () => {
@@ -148,8 +214,35 @@ function actionLabel(taskId: string) {
   return '开始学习'
 }
 
+function onFriendLinkClick(event: MouseEvent) {
+  if (linksUnlocked.value) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 function openTask(taskId: string) {
   router.push(`/child/task/${taskId}`)
+}
+
+async function startNext() {
+  const task = nextTask.value
+  if (!task || startingNext.value) return
+  startingNext.value = true
+  try {
+    await unlockAudio()
+    const active = store.activeSession
+    if (active?.task_id === task.id) {
+      if (active.status === 'paused') await store.resumeTask()
+    } else {
+      await store.startTask(task, store.settings.preferFocusMode)
+    }
+    await requestStudyWakeLock()
+    router.push(`/child/task/${task.id}`)
+  } catch {
+    router.push(`/child/task/${task.id}`)
+  } finally {
+    startingNext.value = false
+  }
 }
 </script>
 
@@ -224,17 +317,65 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   font-weight: 700;
 }
 .medal-icon { font-style: normal; font-size: 16px; }
+.action-card {
+  margin-top: 14px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  background: #fff7ea;
+}
+.action-copy { min-width: 0; display: grid; gap: 6px; }
+.action-label {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.action-card h2 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 30px);
+  line-height: 1.2;
+}
+.action-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.remain {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+.action-btn {
+  min-width: 132px;
+  min-height: 52px;
+  font-size: 16px;
+}
 .homework { margin-top: 14px; display: grid; gap: 8px; }
 .homework-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 .homework-head h2 { margin: 0; font-size: 24px; }
 .homework-tools {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.remain-chip {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff3c4;
+  border: 2px solid var(--line);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
 }
 .refresh {
   min-height: 32px;
@@ -289,6 +430,7 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
 .empty { padding: 16px; }
 .links { margin-top: 16px; padding: 14px; display: grid; gap: 8px; }
 .links h2 { margin: 0; font-size: 22px; }
+.links.locked .muted { color: #8a7a5a; }
 .link-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -301,6 +443,15 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   border: 3px solid var(--line);
   border-radius: 16px;
   background: #eef8ff;
+  transition: opacity 0.2s ease, filter 0.2s ease, background 0.2s ease;
+}
+.link-card.locked {
+  background: #f0ebe3;
+  opacity: 0.55;
+  filter: grayscale(0.55);
+  cursor: not-allowed;
+  pointer-events: none;
+  text-decoration: none;
 }
 .link-icon { font-size: 22px; }
 .link-card strong { font-size: 16px; }
@@ -323,6 +474,11 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   .stat strong { font-size: 22px; }
   .stat span { font-size: 12px; margin-top: 6px; }
   .link-grid { grid-template-columns: 1fr; }
+  .action-card {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .action-btn { width: 100%; }
   .task-row {
     grid-template-columns: 28px minmax(0, 1fr) auto;
     padding: 8px 10px;

@@ -1,35 +1,35 @@
 {
   "schema_version": 1,
   "date": "2026-12-30",
-  "updated_at": "2026-12-30T08:03:35.247Z",
+  "updated_at": "2026-12-30T09:19:32.841Z",
   "items": [
     {
       "id": "task-20261230-math-001",
       "title": "每日计算",
       "subject": "math",
-      "description": "10 分钟计算",
-      "estimated_minutes": 10,
-      "points": 2,
+      "description": "",
+      "estimated_minutes": 15,
+      "points": 5,
       "priority": "normal",
       "sort_order": 1,
       "enabled": true
     },
     {
       "id": "task-20261230-chinese-002",
-      "title": "家庭作业",
+      "title": "1、抄习作八范例",
       "subject": "chinese",
-      "description": "1. 七（二）第二篇阅读\n2. 第 27 课单个词解释，准备默写\n3. 写安慰语(已完成)\n4. 习字册48页 ",
-      "estimated_minutes": 40,
-      "points": 10,
+      "description": "",
+      "estimated_minutes": 20,
+      "points": 5,
       "priority": "normal",
       "sort_order": 2,
       "enabled": true
     },
     {
       "id": "task-20261230-english-003",
-      "title": "新概念课外作业",
+      "title": "新概念-习题卷 2",
       "subject": "english",
-      "description": "25 下习题卷 2",
+      "description": "",
       "estimated_minutes": 20,
       "points": 10,
       "priority": "high",
@@ -51,11 +51,44 @@
       "id": "task-20261230-math-005",
       "title": "课内作业",
       "subject": "math",
-      "description": "补充习题 70、71、74",
+      "description": "",
       "estimated_minutes": 5,
-      "points": 2,
+      "points": 5,
       "priority": "normal",
       "sort_order": 5,
+      "enabled": true
+    },
+    {
+      "id": "task-20261230-english-004",
+      "title": "订正试卷",
+      "subject": "english",
+      "description": "",
+      "estimated_minutes": 10,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 6,
+      "enabled": true
+    },
+    {
+      "id": "task-20261230-chinese-003",
+      "title": "2、八归类复习第五题并前面订正",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 10,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 7,
+      "enabled": true
+    },
+    {
+      "id": "task-20261230-chinese-004",
+      "title": "3、习字册 P49",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 20,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 8,
       "enabled": true
     }
   ]

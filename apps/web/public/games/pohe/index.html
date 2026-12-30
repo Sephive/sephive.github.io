@@ -1259,23 +1259,6 @@ canvas#game {
   layout();
   buildStage();
   requestAnimationFrame(loop);
-  window.__pohe = {
-    state: function () {
-      return {
-        stageIndex: stageIndex,
-        mode: mode,
-        cleared: cleared,
-        totalBricks: totalBricks,
-        launched: launched,
-        paddle: { x: paddle.x, y: paddle.y, w: paddle.w },
-        balls: balls.map(function (b) { return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck }; }),
-        drops: drops.map(function (d) { return { x: d.x, y: d.y, kind: d.kind }; })
-      };
-    },
-    catchDrop: function (kind) { applyDrop(kind || "x3"); },
-    aim: function (x) { pointerX = x; paddle.x = x; },
-    launch: function () { launch(); }
-  };
 })();
 </script>
 </body>
