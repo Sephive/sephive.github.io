@@ -192,7 +192,7 @@ const linksHint = computed(() =>
 onMounted(async () => {
   const quote = await loadDailyQuote(store.date)
   dailyQuote.value = quote.text
-  quoteTitle.value = [quote.author, quote.title].filter(Boolean).join(' · ') || '每日一句'
+  quoteTitle.value = quote.title || '每日一句'
 })
 
 function statusOf(taskId: string): TaskStatus {

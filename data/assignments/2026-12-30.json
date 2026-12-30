@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-12-30",
-  "updated_at": "2026-12-30T09:19:32.841Z",
+  "updated_at": "2026-12-30T13:09:22.330Z",
   "items": [
     {
       "id": "task-20261230-math-001",
@@ -9,7 +9,7 @@
       "subject": "math",
       "description": "",
       "estimated_minutes": 15,
-      "points": 5,
+      "points": 347,
       "priority": "normal",
       "sort_order": 1,
       "enabled": true
