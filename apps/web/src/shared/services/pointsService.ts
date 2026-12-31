@@ -1,8 +1,28 @@
 import { db } from '../../db'
 import type { AssignmentFile, AssignmentItem, PointsLedgerEntry, PointsRulesFile, RewardItem } from '../types/models'
 import { nowIso } from '../utils/datetime'
-import { createId, dailyCompletionSource, focusRewardSource, redemptionSource, taskCompletionSource } from '../utils/ids'
-import { computeBalance, hasSource, resolveTaskPoints } from '../utils/points'
+import { MAX_PENALTY_POINTS, MAX_PENALTY_REASON } from '../data/penalties'
+import {
+  createId,
+  dailyCompletionSource,
+  focusRewardSource,
+  isCustomTask,
+  penaltyRevokeSource,
+  penaltySource,
+  redemptionSource,
+  taskCompletionSource,
+} from '../utils/ids'
+import {
+  computeBalance,
+  hasSource,
+  isPenaltyEntry,
+  listPenalties,
+  PENALTY_PREFIX,
+  PENALTY_REVOKE_SOURCE,
+  PENALTY_SOURCE,
+  resolveTaskPoints,
+  totalPenalized,
+} from '../utils/points'
 import { createPlaySession, getOpenPlaySession, isCasualGameReward, PlaySessionError } from './playSessionService'
 
 export class PointsError extends Error {
@@ -20,13 +40,64 @@ export async function getPointsSummary() {
   const ledger = await readLedger()
   const earned = ledger.filter((item) => item.type === 'earn').reduce((sum, item) => sum + Math.abs(item.points), 0)
   const spent = ledger.filter((item) => item.type === 'spend').reduce((sum, item) => sum + Math.abs(item.points), 0)
-  const adjustment = ledger.filter((item) => item.type === 'adjustment').reduce((sum, item) => sum + item.points, 0)
+  const adjustment = ledger
+    .filter((item) => item.type === 'adjustment' && !isPenaltyEntry(item))
+    .reduce((sum, item) => sum + item.points, 0)
+  const newestFirst = ledger.slice().reverse()
   return {
     balance: computeBalance(ledger),
     earned: earned + Math.max(0, adjustment),
     spent: spent + Math.max(0, -adjustment),
-    ledger: ledger.slice().reverse(),
+    penalized: totalPenalized(ledger),
+    penalties: listPenalties(newestFirst),
+    ledger: newestFirst,
   }
+}
+
+let penaltyLock = false
+
+export async function applyPenalty(options: { presetId: string; reason: string; points: number }): Promise<string> {
+  const reason = options.reason.trim()
+  const points = options.points
+  if (!reason) throw new PointsError('请填写扣分原因')
+  if (reason.length > MAX_PENALTY_REASON) throw new PointsError(`扣分原因最多 ${MAX_PENALTY_REASON} 个字`)
+  if (!Number.isInteger(points) || points < 1 || points > MAX_PENALTY_POINTS) {
+    throw new PointsError(`扣分请填写 1 到 ${MAX_PENALTY_POINTS} 之间的整数`)
+  }
+  if (penaltyLock) throw new PointsError('正在记录扣分，请稍候')
+  penaltyLock = true
+  try {
+    const id = createId('ledger')
+    await db.pointsLedger.add({
+      id,
+      type: 'adjustment',
+      source_type: PENALTY_SOURCE,
+      source_id: penaltySource(options.presetId, createId('penalty')),
+      points: -points,
+      description: `${PENALTY_PREFIX}${reason}`,
+      created_at: nowIso(),
+    })
+    return id
+  } finally {
+    penaltyLock = false
+  }
+}
+
+export async function revokePenalty(ledgerId: string): Promise<void> {
+  await db.transaction('rw', db.pointsLedger, async () => {
+    const record = listPenalties(await db.pointsLedger.toArray()).find((item) => item.id === ledgerId)
+    if (!record) throw new PointsError('找不到这条扣分记录')
+    if (record.revoked) throw new PointsError('这条扣分已经撤销过了')
+    await db.pointsLedger.add({
+      id: createId('ledger'),
+      type: 'adjustment',
+      source_type: PENALTY_REVOKE_SOURCE,
+      source_id: penaltyRevokeSource(ledgerId),
+      points: record.points,
+      description: `撤销扣分：${record.reason}`,
+      created_at: nowIso(),
+    })
+  })
 }
 
 export async function awardTaskCompletion(options: {
@@ -59,7 +130,8 @@ export async function awardDailyCompletion(options: {
   assignment: AssignmentFile
   rules: PointsRulesFile
 }): Promise<{ awarded: boolean; points: number }> {
-  const items = options.assignment.items
+  // The all-done bonus only counts homework published by a parent.
+  const items = options.assignment.items.filter((item) => !isCustomTask(item.id))
   if (items.length === 0) return { awarded: false, points: 0 }
   const progresses = await db.taskProgress.where('assignment_date').equals(options.date).toArray()
   const completedIds = new Set(progresses.filter((item) => item.status === 'completed').map((item) => item.task_id))
@@ -164,4 +236,27 @@ export async function redeemReward(reward: RewardItem): Promise<string> {
   } finally {
     redeemLock = false
   }
+}
+
+export const CUSTOM_REWARD_ID = 'reward-custom'
+export const MAX_CUSTOM_REWARD_NAME = 30
+export const MAX_CUSTOM_REWARD_POINTS = 9999
+
+export async function redeemCustomReward(options: { name: string; points: number }): Promise<string> {
+  const name = options.name.trim()
+  const { points } = options
+  if (!name) throw new PointsError('请填写想兑换的内容')
+  if (name.length > MAX_CUSTOM_REWARD_NAME) throw new PointsError(`兑换内容最多 ${MAX_CUSTOM_REWARD_NAME} 个字`)
+  if (!Number.isInteger(points) || points < 1 || points > MAX_CUSTOM_REWARD_POINTS) {
+    throw new PointsError(`积分请填写 1 到 ${MAX_CUSTOM_REWARD_POINTS} 之间的整数`)
+  }
+  return redeemReward({
+    id: CUSTOM_REWARD_ID,
+    name,
+    description: '',
+    category: 'custom',
+    points,
+    enabled: true,
+    sort_order: 0,
+  })
 }

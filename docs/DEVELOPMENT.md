@@ -36,11 +36,13 @@
 
 包含奖励 `id`、`name`、`description`、`category`、`points`、`enabled`、`sort_order`。
 
-`reward-extra-game` 是孩子端的「5 分钟休闲游戏」，默认 10 积分。兑换后可选择 `破核` 或 `小侦探记忆卡`，游戏文件在 `apps/web/public/games/`。
+`reward-extra-game` 是孩子端的「5 分钟休闲游戏」，默认 10 积分。兑换后可选择 `破核`、`小侦探记忆卡` 或 `Plop 解压小玩具`。前两个的游戏文件在 `apps/web/public/games/`；Plop 通过 iframe 嵌入 `https://plop.toys/`，需要联网，并限制其跳出计时页面。游戏列表在 `apps/web/src/child/data/casualGames.ts`。
+
+孩子端兑换页固定提供「其他兑换」，可临时填写兑换内容和积分，记录的 `reward_id` 为 `reward-custom`。
 
 ## IndexedDB
 
-数据库名：`KidPalLocalDB`，版本 `3`。
+数据库名：`KidPalLocalDB`，版本 `4`。
 
 | 表 | 用途 |
 |---|---|
@@ -51,6 +53,7 @@
 | `settings` | 昵称、首次使用日期、计时偏好、备份时间 |
 | `assignmentCache` | 最近一次成功读取的公开作业，供离线查看 |
 | `examScores` | 孩子端记录的考试成绩，仅保存在本机 |
+| `customTasks` | 孩子端临时添加的作业，仅保存在本机，随学习档案备份 |
 | `playSessions` | 休闲游戏通行证。兑换后可玩 5 分钟，到时结束，需再次兑换 |
 
 积分来源标识：
@@ -58,6 +61,12 @@
 - 任务完成：`task-completion:{date}:{task_id}`
 - 当日全勤：`daily-completion:{date}`
 - 专注奖励：`focus-reward:{session_id}`
+- 惩罚扣分：`penalty:{preset_id}:{id}`
+- 撤销扣分：`penalty-revoke:{ledger_id}`
+
+孩子端「奖惩」页包含奖励兑换和惩罚扣分。预设扣分类别在 `apps/web/src/shared/data/penalties.ts`，也可以填写其他原因。扣分以负数 `adjustment` 流水记录，允许余额为负，余额不足时仍不能兑换奖励；撤销会追加一条反向流水。扣分记录随学习档案一起备份。
+
+孩子端「今日作业」可添加临时作业（ID 以 `custom-task-` 开头），排在家长发布的作业之后，积分限 0、5、10。未完成的临时作业可在详情页修改或删除。当日全勤奖励只统计家长发布的作业。
 
 新作业只会按 `task_id` 补齐缺失进度，不会清空旧记录或积分流水。
 

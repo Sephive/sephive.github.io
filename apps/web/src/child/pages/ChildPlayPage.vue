@@ -22,7 +22,7 @@
       </button>
     </section>
 
-    <router-link class="btn ghost" to="/child/rewards">返回奖励中心</router-link>
+    <router-link class="btn ghost" to="/child/rewards">返回奖惩中心</router-link>
   </main>
 
   <div v-else class="play-shell">
@@ -38,13 +38,15 @@
       class="game-frame"
       :title="activeGame.name"
       :src="gameSrc"
+      :sandbox="external ? 'allow-scripts allow-same-origin' : undefined"
+      :referrerpolicy="external ? 'strict-origin-when-cross-origin' : undefined"
       allow="autoplay"
     />
     <div v-if="timeUp" class="timeup">
       <section class="card panel">
         <h2>时间到啦</h2>
         <p>5 分钟休闲游戏结束了。想再玩，需要重新用积分兑换。</p>
-        <button class="btn" @click="leaveToRewards">回到奖励中心</button>
+        <button class="btn" @click="leaveToRewards">回到奖惩中心</button>
       </section>
     </div>
   </div>
@@ -53,7 +55,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { casualGameById, casualGameUrl, casualGames } from '../data/casualGames'
+import { casualGameById, casualGameUrl, casualGames, isExternalGame } from '../data/casualGames'
 import { useChildStore } from '../stores/childStore'
 import { endPlaySession, remainingPlaySeconds, startPlaySession } from '../../shared/services/playSessionService'
 import { formatClock } from '../../shared/utils/datetime'
@@ -70,6 +72,8 @@ let ending = false
 
 const gameId = computed(() => (typeof route.params.gameId === 'string' ? route.params.gameId : ''))
 const activeGame = computed(() => (gameId.value ? casualGameById(gameId.value) : undefined))
+// Sandboxing keeps an external game from leaving the timed play page.
+const external = computed(() => Boolean(activeGame.value && isExternalGame(activeGame.value)))
 const gameSrc = computed(() => (activeGame.value ? casualGameUrl(activeGame.value) : ''))
 
 function refreshRemaining() {
@@ -172,7 +176,7 @@ onUnmounted(() => {
 .panel h1, .panel h2 { margin: 0; }
 .game-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }

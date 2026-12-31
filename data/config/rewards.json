@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T14:00:00+08:00",
+  "updated_at": "2026-12-31T11:10:00+08:00",
   "items": [
     {
       "id": "reward-weekend-activity",
@@ -23,20 +23,11 @@
     {
       "id": "reward-extra-game",
       "name": "5 分钟休闲游戏",
-      "description": "兑换后可以选择破核或小侦探记忆卡，限时 5 分钟。时间到会自动退出，再玩需要重新兑换。",
+      "description": "可选破核、小侦探记忆卡或 Plop 解压小玩具，到时自动退出。",
       "category": "play",
       "points": 10,
       "enabled": true,
       "sort_order": 3
-    },
-    {
-      "id": "reward-new-book",
-      "name": "选择一本新书",
-      "description": "挑选一本想读的新书，作为阅读奖励。",
-      "category": "study",
-      "points": 150,
-      "enabled": true,
-      "sort_order": 4
     }
   ]
 }

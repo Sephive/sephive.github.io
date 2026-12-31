@@ -23,7 +23,7 @@
     <section class="card panel">
       <h2>最近学习记录</h2>
       <article v-for="session in store.stats?.recentSessions || []" :key="session.id" class="record">
-        <strong>{{ session.assignment_date }} · {{ session.task_id }}</strong>
+        <strong>{{ session.assignment_date }} · {{ store.stats?.taskTitles?.[session.id] || session.task_id }}</strong>
         <span>{{ formatDuration(session.duration_seconds) }} · {{ session.status === 'ended' ? '已结束' : '未结束' }}</span>
       </article>
       <p v-if="!(store.stats?.recentSessions || []).length" class="muted">还没有学习记录。</p>

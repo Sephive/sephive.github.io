@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   AssignmentCacheRecord,
+  CustomTask,
   ExamScore,
   LearningSession,
   PlaySession,
@@ -19,6 +20,7 @@ export class KidPalLocalDB extends Dexie {
   assignmentCache!: Table<AssignmentCacheRecord, string>
   examScores!: Table<ExamScore, string>
   playSessions!: Table<PlaySession, string>
+  customTasks!: Table<CustomTask, string>
 
   constructor() {
     super('KidPalLocalDB')
@@ -48,6 +50,9 @@ export class KidPalLocalDB extends Dexie {
       assignmentCache: 'date, fetched_at',
       examScores: 'id, exam_date, subject, created_at',
       playSessions: 'id, redemption_id, status, created_at',
+    })
+    this.version(4).stores({
+      customTasks: 'id, date',
     })
   }
 }

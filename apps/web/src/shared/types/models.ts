@@ -30,6 +30,12 @@ export interface AssignmentItem {
   enabled: boolean
 }
 
+export interface CustomTask extends AssignmentItem {
+  date: string
+  points: number
+  created_at: string
+}
+
 export interface AssignmentFile {
   schema_version: number
   date: string
@@ -162,6 +168,7 @@ export interface BackupFile {
   settings: SettingRecord[]
   examScores: ExamScore[]
   playSessions: PlaySession[]
+  customTasks: CustomTask[]
 }
 
 export interface PublicCatalog {

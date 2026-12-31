@@ -8,7 +8,7 @@ import type {
   TaskStatus,
 } from '../types/models'
 import { nowIso, todayDate } from '../utils/datetime'
-import { createId, progressId } from '../utils/ids'
+import { createId, isCustomTask, progressId } from '../utils/ids'
 import { endSession, pauseSession, resumeSession, sessionElapsedSeconds } from '../utils/timer'
 import { awardDailyCompletion, awardFocusReward, awardTaskCompletion } from './pointsService'
 
@@ -257,9 +257,13 @@ export async function getStudyStats(today = todayDate()) {
     .reduce((sum, item) => sum + item.total_duration_seconds, 0)
 
   const subjectSeconds: Record<string, number> = {}
+  const taskTitles: Record<string, string> = {}
   for (const session of sessions) {
-    const cache = await db.assignmentCache.get(session.assignment_date)
-    const subject = cache?.payload.items.find((item) => item.id === session.task_id)?.subject || 'other'
+    const task = isCustomTask(session.task_id)
+      ? await db.customTasks.get(session.task_id)
+      : (await db.assignmentCache.get(session.assignment_date))?.payload.items.find((item) => item.id === session.task_id)
+    if (task) taskTitles[session.id] = task.title
+    const subject = task?.subject || 'other'
     subjectSeconds[subject] = (subjectSeconds[subject] || 0) + sessionElapsedSeconds(session)
   }
 
@@ -279,6 +283,7 @@ export async function getStudyStats(today = todayDate()) {
     todaySeconds,
     weekSeconds,
     subjectSeconds,
+    taskTitles,
     streak,
     recentSessions: sessions.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12),
   }

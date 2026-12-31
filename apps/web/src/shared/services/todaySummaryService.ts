@@ -1,7 +1,9 @@
 import { openDatabase } from '../../db'
 import type { AssignmentFile, AssignmentItem, TaskProgress, TaskStatus } from '../types/models'
-import { todayDate } from '../utils/datetime'
+import { localDateOf, todayDate } from '../utils/datetime'
+import { isCustomTask } from '../utils/ids'
 import { resolveTaskPoints } from '../utils/points'
+import { listCustomTasks, mergeCustomTasks } from './customTaskService'
 import { fetchAssignment } from './dataClient'
 import { getCachedAssignment, getProgressMap } from './learningService'
 import { getPointsSummary } from './pointsService'
@@ -18,6 +20,7 @@ export interface TodaySummaryItem {
   duration_seconds: number
   points_awarded: number
   priority: AssignmentItem['priority']
+  custom: boolean
 }
 
 export interface LocalTodaySummary {
@@ -28,6 +31,7 @@ export interface LocalTodaySummary {
   remainingMinutes: number
   todaySeconds: number
   todayEarned: number
+  todayPenalized: number
   hasLocalData: boolean
   items: TodaySummaryItem[]
 }
@@ -48,12 +52,14 @@ async function loadTodayAssignment(date: string): Promise<AssignmentFile | null>
 
 export async function getLocalTodaySummary(date = todayDate()): Promise<LocalTodaySummary> {
   await openDatabase()
-  const [settings, assignment, progressMap, points] = await Promise.all([
+  const [settings, published, progressMap, points, custom] = await Promise.all([
     loadChildSettings(),
     loadTodayAssignment(date),
     getProgressMap(date),
     getPointsSummary(),
+    listCustomTasks(date),
   ])
+  const assignment = mergeCustomTasks(date, published, custom)
   const rules = defaultPointsRules()
   const tasks = (assignment?.items || []).slice().sort((a, b) => a.sort_order - b.sort_order)
   const items: TodaySummaryItem[] = tasks.map((task) => {
@@ -68,6 +74,7 @@ export async function getLocalTodaySummary(date = todayDate()): Promise<LocalTod
       duration_seconds: progress?.total_duration_seconds || 0,
       points_awarded: progress?.points_awarded || 0,
       priority: task.priority,
+      custom: isCustomTask(task.id),
     }
   })
   const completed = items.filter((item) => item.status === 'completed')
@@ -78,6 +85,9 @@ export async function getLocalTodaySummary(date = todayDate()): Promise<LocalTod
   const todayEarned = points.ledger
     .filter((entry) => entry.type === 'earn' && entry.created_at.slice(0, 10) === date)
     .reduce((sum, entry) => sum + Math.abs(entry.points), 0)
+  const todayPenalized = points.penalties
+    .filter((item) => !item.revoked && localDateOf(item.created_at) === date)
+    .reduce((sum, item) => sum + item.points, 0)
   const hasProgress = Object.keys(progressMap).length > 0 || points.ledger.some((entry) => entry.created_at.slice(0, 10) === date)
 
   return {
@@ -88,6 +98,7 @@ export async function getLocalTodaySummary(date = todayDate()): Promise<LocalTod
     remainingMinutes,
     todaySeconds,
     todayEarned,
+    todayPenalized,
     hasLocalData: Boolean(assignment) || hasProgress,
     items,
   }

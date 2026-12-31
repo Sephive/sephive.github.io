@@ -59,3 +59,14 @@ export function eachDate(from: string, to: string): string[] {
   }
   return dates
 }
+
+export function localDateOf(iso: string): string {
+  const value = new Date(iso)
+  return Number.isNaN(value.getTime()) ? iso.slice(0, 10) : todayDate(value)
+}
+
+export function formatDateTime(iso: string): string {
+  const value = new Date(iso)
+  if (Number.isNaN(value.getTime())) return iso.slice(0, 16).replace('T', ' ')
+  return `${todayDate(value)} ${pad(value.getHours())}:${pad(value.getMinutes())}`
+}

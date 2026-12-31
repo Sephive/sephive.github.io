@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { db, openDatabase } from '../../db'
-import { fetchAssignment, fetchPublicCatalog } from '../../shared/services/dataClient'
+import { DataFetchError, fetchAssignment, fetchPublicCatalog } from '../../shared/services/dataClient'
+import {
+  addCustomTask,
+  deleteCustomTask,
+  listCustomTasks,
+  mergeCustomTasks,
+  updateCustomTask,
+  type CustomTaskInput,
+} from '../../shared/services/customTaskService'
 import {
   cacheAssignment,
   completeTask,
@@ -16,7 +24,7 @@ import {
   stopLearning,
   syncAssignmentProgress,
 } from '../../shared/services/learningService'
-import { getPointsSummary, redeemReward } from '../../shared/services/pointsService'
+import { applyPenalty, getPointsSummary, redeemCustomReward, redeemReward, revokePenalty } from '../../shared/services/pointsService'
 import { getOpenPlaySession } from '../../shared/services/playSessionService'
 import { loadChildSettings, saveFocusPreference, saveNickname } from '../../shared/services/settingsService'
 import type {
@@ -43,6 +51,8 @@ export const useChildStore = defineStore('child', () => {
   const offline = ref(false)
   const date = ref(todayDate())
   const assignment = ref<AssignmentFile | null>(null)
+  let published: AssignmentFile | null = null
+  let missingPublished = ''
   const subjects = ref<SubjectsFile>(defaultSubjects())
   const rewards = ref<RewardsFile>({ schema_version: 1, updated_at: '', items: [] })
   const rules = ref<PointsRulesFile>(defaultPointsRules())
@@ -54,7 +64,14 @@ export const useChildStore = defineStore('child', () => {
     preferFocusMode: false,
     lastBackupAt: null,
   })
-  const points = ref({ balance: 0, earned: 0, spent: 0, ledger: [] as Awaited<ReturnType<typeof getPointsSummary>>['ledger'] })
+  const points = ref<Awaited<ReturnType<typeof getPointsSummary>>>({
+    balance: 0,
+    earned: 0,
+    spent: 0,
+    penalized: 0,
+    penalties: [],
+    ledger: [],
+  })
   const activeSession = ref<LearningSession | null>(null)
   const nowTick = ref(Date.now())
   const stats = ref<Awaited<ReturnType<typeof getStudyStats>> | null>(null)
@@ -108,6 +125,14 @@ export const useChildStore = defineStore('child', () => {
   }
 
   async function refreshLocal() {
+    const custom = await listCustomTasks(date.value)
+    const merged = mergeCustomTasks(date.value, published, custom)
+    if (merged && custom.length) await syncAssignmentProgress({ ...merged, items: custom })
+    assignment.value = merged
+    if (missingPublished) {
+      if (custom.length && error.value === missingPublished) error.value = ''
+      else if (!custom.length && !error.value) error.value = missingPublished
+    }
     progressMap.value = assignment.value ? await getProgressMap(assignment.value.date) : {}
     points.value = await getPointsSummary()
     activeSession.value = (await getActiveSession()) || null
@@ -135,19 +160,22 @@ export const useChildStore = defineStore('child', () => {
       await loadPublicData()
       const remote = await fetchAssignment(targetDate)
       await cacheAssignment(remote)
-      assignment.value = remote
+      published = remote
+      missingPublished = ''
       offline.value = false
       await syncAssignmentProgress(remote)
     } catch (err) {
       const cached = await getCachedAssignment(targetDate)
       if (cached) {
-        assignment.value = cached
+        published = cached
+        missingPublished = ''
         offline.value = true
         await syncAssignmentProgress(cached)
         notice.value = '当前使用最近一次成功读取的作业，学习记录仍保存在本机。'
       } else {
-        assignment.value = null
+        published = null
         error.value = err instanceof Error ? err.message : '今日作业读取失败'
+        missingPublished = err instanceof DataFetchError && err.status === 404 ? error.value : ''
       }
     } finally {
       loading.value = false
@@ -166,6 +194,18 @@ export const useChildStore = defineStore('child', () => {
     } catch (err) {
       error.value = err instanceof Error ? err.message : '孩子端初始化失败'
     }
+  }
+
+  async function saveCustomTask(input: CustomTaskInput, id?: string) {
+    const task = id ? await updateCustomTask(id, input) : await addCustomTask(date.value, input)
+    notice.value = `${id ? '已修改' : '已添加'}临时作业：${task.title}`
+    await refreshLocal()
+  }
+
+  async function removeCustomTask(id: string) {
+    await deleteCustomTask(id)
+    notice.value = '已删除这项临时作业'
+    await refreshLocal()
   }
 
   async function startTask(task: AssignmentItem, focusMode = settings.value.preferFocusMode) {
@@ -220,6 +260,22 @@ export const useChildStore = defineStore('child', () => {
     await refreshLocal()
   }
 
+  async function redeemCustom(options: { name: string; points: number }) {
+    await redeemCustomReward(options)
+    notice.value = `已兑换：${options.name.trim()}`
+    await refreshLocal()
+  }
+
+  async function penalize(options: { presetId: string; reason: string; points: number }) {
+    await applyPenalty(options)
+    await refreshLocal()
+  }
+
+  async function cancelPenalty(ledgerId: string) {
+    await revokePenalty(ledgerId)
+    await refreshLocal()
+  }
+
   async function updateNickname(nickname: string) {
     await saveNickname(nickname)
     settings.value = await loadChildSettings()
@@ -263,12 +319,17 @@ export const useChildStore = defineStore('child', () => {
     init,
     loadAssignment,
     refreshLocal,
+    saveCustomTask,
+    removeCustomTask,
     startTask,
     pauseTask,
     resumeTask,
     endTask,
     finishTask,
     redeem,
+    redeemCustom,
+    penalize,
+    cancelPenalty,
     updateNickname,
     updateFocusPreference,
     tick,

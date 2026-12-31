@@ -20,6 +20,7 @@
           <div><span>剩余预计</span><strong>{{ summary.remainingMinutes }} 分</strong></div>
         </div>
 
+        <p v-if="summary.todayPenalized > 0" class="banner error">今天另有惩罚扣分 {{ summary.todayPenalized }} 分，明细可在孩子端「奖惩」查看。</p>
         <p v-if="!summary.hasLocalData && !summary.totalTasks" class="banner">这台设备上还没有今天的作业缓存。孩子先打开孩子端刷新一次，这里就会显示。</p>
         <p v-else-if="summary.totalTasks === 0" class="banner">今天还没有发布作业。</p>
         <p v-else-if="summary.completedCount === summary.totalTasks" class="banner ok">今天的作业在这台设备上都完成了。</p>
@@ -33,6 +34,7 @@
                 · 预计 {{ item.estimated_minutes }} 分
                 · {{ item.points }} 积分
                 <span v-if="item.priority === 'high'"> · 重点</span>
+                <span v-if="item.custom"> · 临时添加</span>
               </p>
             </div>
             <div class="item-side">

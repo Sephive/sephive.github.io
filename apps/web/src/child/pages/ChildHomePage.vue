@@ -73,6 +73,7 @@
           <span>{{ store.completedCount }}/{{ store.tasks.length }}</span>
           <span v-if="remainingMinutes > 0" class="remain-chip">剩余约 {{ remainingMinutes }} 分</span>
           <button class="refresh" type="button" @click="store.loadAssignment()">刷新</button>
+          <button class="refresh add" type="button" :disabled="!store.ready" @click="addingTask = true">+ 添加作业</button>
         </div>
       </header>
       <article
@@ -88,6 +89,7 @@
         <div class="task-main">
           <strong>{{ task.title }}</strong>
           <div class="meta">
+            <span v-if="isCustomTask(task.id)" class="chip temp">临时</span>
             <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
             <span v-if="task.priority === 'high'" class="chip high">重点</span>
             <span class="chip">{{ task.estimated_minutes }}分</span>
@@ -100,8 +102,10 @@
           {{ actionLabel(task.id) }}
         </button>
       </article>
-      <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或请家长确认是否已经上传。</p>
+      <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或点「添加作业」自己加一项。</p>
     </section>
+
+    <CustomTaskDialog v-if="addingTask" @close="addingTask = false" />
 
     <section class="links card" :class="{ locked: !linksUnlocked }">
       <h2>友情链接</h2>
@@ -137,6 +141,8 @@ import { resolveTaskPoints } from '../../shared/utils/points'
 import type { AssignmentItem, TaskStatus } from '../../shared/types/models'
 import WeatherBadge from '../components/WeatherBadge.vue'
 import ChildAvatar from '../components/ChildAvatar.vue'
+import CustomTaskDialog from '../components/CustomTaskDialog.vue'
+import { isCustomTask } from '../../shared/utils/ids'
 import { friendLinks } from '../data/friendLinks'
 import { DAILY_QUOTE_FALLBACK, loadDailyQuote } from '../../shared/services/dailyQuoteService'
 import { unlockAudio } from '../../shared/utils/sound'
@@ -149,6 +155,7 @@ const badgeCount = computed(() => store.stats?.streak || 0)
 const dailyQuote = ref(DAILY_QUOTE_FALLBACK)
 const quoteTitle = ref('每日一句')
 const startingNext = ref(false)
+const addingTask = ref(false)
 const orderedTasks = computed(() =>
   store.tasks.slice().sort((a, b) => {
     const aDone = statusOf(a.id) === 'completed' ? 1 : 0
@@ -358,7 +365,7 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   align-items: center;
   gap: 8px;
 }
-.homework-head h2 { margin: 0; font-size: 24px; }
+.homework-head h2 { margin: 0; font-size: 24px; white-space: nowrap; }
 .homework-tools {
   display: flex;
   align-items: center;
@@ -386,6 +393,8 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   font-size: 13px;
   font-weight: 800;
 }
+.refresh.add { background: var(--amber); }
+.refresh:disabled { opacity: 0.5; }
 .task-row {
   display: grid;
   grid-template-columns: 36px 1fr auto;
@@ -401,6 +410,7 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
 .task-main strong { font-size: 18px; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+.chip.temp { background: #d6ecff; }
 .chip.high { background: #ffd0c8; }
 .chip.used { background: #d9f2df; }
 .desc {
@@ -486,8 +496,8 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
   }
   .task-main strong { font-size: 16px; }
   .desc { display: none; }
-  .meta { flex-wrap: nowrap; gap: 4px; overflow: hidden; }
-  .chip { min-height: 20px; padding: 1px 6px; font-size: 11px; }
+  .meta { flex-wrap: wrap; gap: 4px; overflow: hidden; }
+  .chip { min-height: 20px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
   .start {
     grid-column: auto;
     min-height: 36px;

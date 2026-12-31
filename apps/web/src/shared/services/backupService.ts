@@ -1,7 +1,7 @@
 import { db } from '../../db'
 import type { BackupFile, ImportMode, PointsLedgerEntry } from '../types/models'
 import { nowIso, todayDate } from '../utils/datetime'
-import { computeBalance } from '../utils/points'
+import { computeBalance, isPenaltyEntry } from '../utils/points'
 import { validateBackup } from '../utils/validate'
 import { setSetting } from './settingsService'
 
@@ -23,6 +23,7 @@ export async function exportBackup(): Promise<BackupFile> {
     settings: await db.settings.toArray(),
     examScores: await db.examScores.toArray(),
     playSessions: await db.playSessions.toArray(),
+    customTasks: await db.customTasks.toArray(),
   }
   await setSetting('lastBackupAt', backup.exported_at)
   return backup
@@ -45,6 +46,7 @@ export function previewBackup(input: unknown) {
       settings: backup.settings.length,
       examScores: backup.examScores.length,
       playSessions: backup.playSessions.length,
+      customTasks: backup.customTasks.length,
       balance: computeBalance(backup.pointsLedger),
     },
   }
@@ -83,7 +85,7 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
 
   await db.transaction(
     'rw',
-    [db.taskProgress, db.learningSessions, db.pointsLedger, db.rewardsRedemptions, db.settings, db.examScores, db.playSessions],
+    [db.taskProgress, db.learningSessions, db.pointsLedger, db.rewardsRedemptions, db.settings, db.examScores, db.playSessions, db.customTasks],
     async () => {
       if (mode === 'replace') {
         await Promise.all([
@@ -94,6 +96,7 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
           db.settings.clear(),
           db.examScores.clear(),
           db.playSessions.clear(),
+          db.customTasks.clear(),
         ])
       }
 
@@ -161,6 +164,16 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
         imported += 1
       }
 
+      const existingCustomTasks = new Set((await db.customTasks.toArray()).map((item) => item.id))
+      for (const row of uniqueById(backup.customTasks)) {
+        if (mode === 'merge' && existingCustomTasks.has(row.id)) {
+          skipped += 1
+          continue
+        }
+        await db.customTasks.put(row)
+        imported += 1
+      }
+
       const existingSettings = new Set((await db.settings.toArray()).map((item) => item.key))
       for (const row of backup.settings) {
         if (!row?.key) continue
@@ -172,7 +185,8 @@ export async function importBackup(input: unknown, mode: ImportMode): Promise<{ 
         imported += 1
       }
 
-      const balance = computeBalance(await db.pointsLedger.toArray())
+      // Penalties may legitimately push the balance below zero.
+      const balance = computeBalance((await db.pointsLedger.toArray()).filter((entry) => !isPenaltyEntry(entry)))
       if (balance < 0) {
         throw new BackupError('导入后积分余额为负，已取消本次导入')
       }

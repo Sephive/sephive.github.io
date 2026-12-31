@@ -6,7 +6,10 @@
     <button class="btn ghost" @click="$router.push('/child')">返回今日任务</button>
     <section class="card detail">
       <div class="row space">
-        <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
+        <div class="row tags">
+          <span class="chip">{{ store.subjectIcon(task.subject) }} {{ store.subjectName(task.subject) }}</span>
+          <span v-if="custom" class="chip temp">临时作业</span>
+        </div>
         <span class="chip" :class="`status-${status}`">{{ statusLabel(status) }}</span>
       </div>
       <h1>{{ task.title }}</h1>
@@ -42,7 +45,22 @@
         <p v-if="store.error" class="banner error">{{ store.error }}</p>
         <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
       </div>
+      <div v-if="custom && status !== 'completed'" class="manage">
+        <template v-if="confirmingDelete">
+          <span>删除后，这项作业的计时记录也会一起清掉。</span>
+          <button class="btn coral" type="button" @click="remove">确认删除</button>
+          <button class="btn ghost" type="button" @click="confirmingDelete = false">取消</button>
+        </template>
+        <template v-else>
+          <button class="btn ghost" type="button" @click="editing = true">修改</button>
+          <button class="btn ghost" type="button" :disabled="Boolean(session)" @click="confirmingDelete = true">
+            {{ session ? '结束计时后可删除' : '删除' }}
+          </button>
+        </template>
+      </div>
+      <p v-if="manageError" class="banner error" role="alert">{{ manageError }}</p>
     </section>
+    <CustomTaskDialog v-if="editing" :task="task" @close="editing = false" />
   </main>
   <main v-else class="page">
     <p class="banner error">没有找到这项任务，可能今日作业已经更新。</p>
@@ -52,7 +70,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { isCustomTask } from '../../shared/utils/ids'
+import CustomTaskDialog from '../components/CustomTaskDialog.vue'
 import { useChildStore } from '../stores/childStore'
 import { formatDuration } from '../../shared/utils/datetime'
 import { resolveTaskPoints } from '../../shared/utils/points'
@@ -63,8 +83,13 @@ import { requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
 const route = useRoute()
+const router = useRouter()
+const editing = ref(false)
+const confirmingDelete = ref(false)
+const manageError = ref('')
 const focusMode = ref(store.settings.preferFocusMode)
 const task = computed(() => store.tasks.find((item) => item.id === route.params.taskId))
+const custom = computed(() => Boolean(task.value && isCustomTask(task.value.id)))
 const status = computed(() => (task.value ? store.progressMap[task.value.id]?.status || 'pending' : 'pending'))
 const session = computed(() => {
   const current = store.activeSession
@@ -101,6 +126,19 @@ async function resume() {
   await requestStudyWakeLock()
 }
 
+async function remove() {
+  if (!task.value) return
+  manageError.value = ''
+  try {
+    await store.removeCustomTask(task.value.id)
+    await router.replace('/child')
+  } catch (err) {
+    manageError.value = err instanceof Error ? err.message : '删除失败'
+  } finally {
+    confirmingDelete.value = false
+  }
+}
+
 async function finish() {
   if (!task.value) return
   await store.finishTask(task.value)
@@ -123,6 +161,10 @@ h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
 }
 .focus-toggle { justify-content: center; font-weight: 700; }
 .keep-awake { text-align: center; margin: 0; }
+.tags { gap: 8px; }
+.chip.temp { background: #d6ecff; }
+.manage { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.manage .btn { min-height: 42px; border-width: 2px; font-size: 15px; box-shadow: none; }
 .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (max-width: 720px) {
   .meta, .actions { grid-template-columns: 1fr; }

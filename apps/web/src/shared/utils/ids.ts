@@ -36,3 +36,21 @@ export function focusRewardSource(sessionId: string): string {
 export function redemptionSource(redemptionId: string): string {
   return `reward-redemption:${redemptionId}`
 }
+
+const CUSTOM_TASK_PREFIX = 'custom-task-'
+
+export function createCustomTaskId(): string {
+  return createId(CUSTOM_TASK_PREFIX.slice(0, -1))
+}
+
+export function isCustomTask(taskId: string): boolean {
+  return taskId.startsWith(CUSTOM_TASK_PREFIX)
+}
+
+export function penaltySource(presetId: string, penaltyId: string): string {
+  return `penalty:${presetId}:${penaltyId}`
+}
+
+export function penaltyRevokeSource(ledgerId: string): string {
+  return `penalty-revoke:${ledgerId}`
+}

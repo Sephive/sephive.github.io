@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
-import { awardDailyCompletion, awardFocusReward, awardTaskCompletion, getPointsSummary, redeemReward } from '../src/shared/services/pointsService'
+import { awardDailyCompletion, awardFocusReward, awardTaskCompletion, getPointsSummary, redeemCustomReward, redeemReward } from '../src/shared/services/pointsService'
 import { completeTask, startLearning, syncAssignmentProgress } from '../src/shared/services/learningService'
 import type { AssignmentFile, PointsRulesFile, RewardItem } from '../src/shared/types/models'
 
@@ -114,6 +114,21 @@ describe('points ledger', () => {
     expect(summary.balance).toBe(30)
     expect(summary.spent).toBe(20)
     expect(summary.ledger.some((item) => item.type === 'spend')).toBe(true)
+  })
+
+  it('redeems a custom reward and validates its input', async () => {
+    await completeTask({ date: assignment.date, task: assignment.items[1], assignment, rules })
+    await expect(redeemCustomReward({ name: '  ', points: 5 })).rejects.toThrow(/兑换的内容/)
+    for (const points of [0, -5, 1.5, Number.NaN]) {
+      await expect(redeemCustomReward({ name: '冰淇淋', points })).rejects.toThrow(/整数/)
+    }
+    await expect(redeemCustomReward({ name: '冰淇淋', points: 21 })).rejects.toThrow(/积分不足/)
+    await redeemCustomReward({ name: ' 冰淇淋 ', points: 15 })
+    const summary = await getPointsSummary()
+    expect(summary).toMatchObject({ balance: 5, spent: 15 })
+    expect(await db.rewardsRedemptions.toArray()).toMatchObject([
+      { reward_id: 'reward-custom', reward_name: '冰淇淋', points_spent: 15 },
+    ])
   })
 })
 

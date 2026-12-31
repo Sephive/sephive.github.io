@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-31",
+  "updated_at": "2026-12-31T04:43:30.728Z",
+  "items": [
+    {
+      "id": "task-20261231-math-001",
+      "title": "每日计算",
+      "subject": "math",
+      "description": "",
+      "estimated_minutes": 15,
+      "points": 347,
+      "priority": "normal",
+      "sort_order": 1,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-english-003",
+      "title": "新概念-N25下任务卡、默 N25 全文",
+      "subject": "english",
+      "description": "",
+      "estimated_minutes": 20,
+      "points": 10,
+      "priority": "high",
+      "sort_order": 2,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-reading-004",
+      "title": "阅读 20 分钟",
+      "subject": "reading",
+      "description": "选择一本课外书，安静阅读并记住一个印象深刻的情节。",
+      "estimated_minutes": 20,
+      "points": 10,
+      "priority": "normal",
+      "sort_order": 3,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-math-005",
+      "title": "课内作业",
+      "subject": "math",
+      "description": "",
+      "estimated_minutes": 5,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 4,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-chinese-007",
+      "title": "课内作业",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 20,
+      "points": 10,
+      "priority": "normal",
+      "sort_order": 5,
+      "enabled": true
+    }
+  ]
+}

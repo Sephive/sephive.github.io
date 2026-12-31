@@ -2,11 +2,15 @@
   <div class="child-shell">
     <router-view />
     <nav v-if="!playing" class="tabbar">
-      <router-link to="/child">今日</router-link>
-      <router-link to="/child/progress">进度</router-link>
-      <router-link to="/child/scores">成绩</router-link>
-      <router-link to="/child/rewards">奖励</router-link>
-      <router-link to="/child/settings">我的</router-link>
+      <router-link
+        v-for="tab in tabs"
+        :key="tab.to"
+        :to="tab.to"
+        :class="{ active: activeTab === tab.to }"
+        :aria-current="activeTab === tab.to ? 'page' : undefined"
+      >
+        {{ tab.label }}
+      </router-link>
     </nav>
   </div>
 </template>
@@ -21,6 +25,18 @@ import { releaseStudyWakeLock, requestStudyWakeLock } from '../../shared/service
 const store = useChildStore()
 const route = useRoute()
 const playing = computed(() => route.path.startsWith('/child/play'))
+const tabs = [
+  { to: '/child', label: '今日' },
+  { to: '/child/progress', label: '进度' },
+  { to: '/child/scores', label: '成绩' },
+  { to: '/child/rewards', label: '奖惩' },
+  { to: '/child/settings', label: '我的' },
+]
+// Task detail pages belong to the 今日 tab.
+const activeTab = computed(() => {
+  const path = route.path.replace(/\/+$/, '')
+  return tabs.find((tab) => tab.to === path)?.to || '/child'
+})
 let timer: number | undefined
 let poller: number | undefined
 const announced = new Set<string>()
@@ -118,7 +134,7 @@ onUnmounted(() => {
   font-weight: 800;
   font-size: 15px;
 }
-.tabbar a.router-link-active {
+.tabbar a.active {
   background: #ffb703;
   color: #3a2a22;
 }

@@ -1,7 +1,9 @@
+import { isCustomTask } from './ids'
 import type {
   AssignmentFile,
   AssignmentItem,
   BackupFile,
+  CustomTask,
   ExamScore,
   PlaySession,
   PointsRulesFile,
@@ -188,6 +190,27 @@ export function validatePlaySession(input: unknown, index = 0): PlaySession {
   }
 }
 
+export function validateCustomTask(input: unknown, index = 0): CustomTask {
+  if (!isRecord(input)) throw new DataValidationError(`临时作业 ${index} 格式错误`)
+  const id = requireString(input.id, `customTasks[${index}].id`)
+  if (!isCustomTask(id)) throw new DataValidationError(`临时作业 ID 无效: ${id}`)
+  const date = requireString(input.date, `customTasks[${index}].date`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new DataValidationError('临时作业日期必须是 YYYY-MM-DD')
+  return {
+    id,
+    date,
+    title: requireString(input.title, `customTasks[${index}].title`),
+    subject: requireString(input.subject, `customTasks[${index}].subject`),
+    description: typeof input.description === 'string' ? input.description : '',
+    estimated_minutes: Math.max(1, requireNumber(input.estimated_minutes, `customTasks[${index}].estimated_minutes`)),
+    points: Math.max(0, Math.round(requireNumber(input.points, `customTasks[${index}].points`))),
+    priority: 'normal',
+    sort_order: typeof input.sort_order === 'number' ? input.sort_order : 0,
+    enabled: true,
+    created_at: typeof input.created_at === 'string' ? input.created_at : new Date().toISOString(),
+  }
+}
+
 export function validateBackup(input: unknown): BackupFile {
   if (!isRecord(input)) throw new DataValidationError('备份文件必须是对象')
   requireSchema(input)
@@ -201,6 +224,9 @@ export function validateBackup(input: unknown): BackupFile {
   const playSessions = Array.isArray(input.playSessions)
     ? input.playSessions.map((item, index) => validatePlaySession(item, index))
     : []
+  const customTasks = Array.isArray(input.customTasks)
+    ? input.customTasks.map((item, index) => validateCustomTask(item, index))
+    : []
   return {
     schema_version: 1,
     exported_at: typeof input.exported_at === 'string' ? input.exported_at : new Date().toISOString(),
@@ -211,6 +237,7 @@ export function validateBackup(input: unknown): BackupFile {
     settings: input.settings as BackupFile['settings'],
     examScores,
     playSessions,
+    customTasks,
   }
 }
 

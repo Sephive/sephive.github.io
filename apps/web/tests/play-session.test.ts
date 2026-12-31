@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
-import { CASUAL_GAME_REWARD_ID, CASUAL_PLAY_SECONDS, casualGames } from '../src/child/data/casualGames'
+import { CASUAL_GAME_REWARD_ID, CASUAL_PLAY_SECONDS, casualGames, casualGameUrl, isExternalGame } from '../src/child/data/casualGames'
 import { awardTaskCompletion, getPointsSummary, redeemReward } from '../src/shared/services/pointsService'
 import {
   endPlaySession,
@@ -59,8 +59,13 @@ beforeEach(async () => {
 
 describe('casual games', () => {
   it('includes pohe and detective memory cards', () => {
-    expect(casualGames.map((item) => item.name)).toEqual(['破核', '小侦探记忆卡'])
-    expect(casualGames.every((item) => item.path.startsWith('games/'))).toBe(true)
+    expect(casualGames.map((item) => item.name)).toEqual(['破核', '小侦探记忆卡', 'Plop 解压小玩具'])
+    expect(casualGames.map((item) => casualGameUrl(item, '/'))).toEqual([
+      '/games/pohe/index.html',
+      '/games/detective/index.html',
+      'https://plop.toys/',
+    ])
+    expect(casualGames.filter(isExternalGame).map((item) => item.id)).toEqual(['plop'])
   })
 })
 
