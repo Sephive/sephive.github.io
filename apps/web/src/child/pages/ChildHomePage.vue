@@ -70,8 +70,13 @@
           <button class="refresh add" type="button" :disabled="!store.ready" @click="addingTask = true">+ 添加作业</button>
         </div>
       </header>
+      <template v-for="group in taskGroups" :key="group.id">
+      <h3 class="group-head">
+        <span>{{ group.icon }} {{ group.name }}</span>
+        <small>{{ group.done }}/{{ group.tasks.length }}</small>
+      </h3>
       <article
-        v-for="task in orderedTasks"
+        v-for="task in group.tasks"
         :key="task.id"
         class="task-row"
         :class="`tone-${statusOf(task.id)}`"
@@ -96,6 +101,7 @@
           {{ actionLabel(task.id) }}
         </button>
       </article>
+      </template>
       <p v-if="store.ready && !store.loading && store.tasks.length === 0" class="card empty">今天还没有发布作业。请稍后再刷新，或点「添加作业」自己加一项。</p>
     </section>
 
@@ -163,6 +169,18 @@ const orderedTasks = computed(() =>
     return a.sort_order - b.sort_order
   }),
 )
+// 阅读和其他学科都归到「其他」。
+const GROUP_IDS = ['chinese', 'math', 'english']
+const taskGroups = computed(() => {
+  const groups = GROUP_IDS.map((id) => ({ id, name: store.subjectName(id), icon: store.subjectIcon(id), tasks: [] as AssignmentItem[] }))
+  const other = { id: 'other', name: '其他', icon: store.subjectIcon('other'), tasks: [] as AssignmentItem[] }
+  for (const task of orderedTasks.value) {
+    (groups.find((group) => group.id === task.subject) || other).tasks.push(task)
+  }
+  return [...groups, other]
+    .filter((group) => group.tasks.length > 0)
+    .map((group) => ({ ...group, done: group.tasks.filter((task) => statusOf(task.id) === 'completed').length }))
+})
 const nextTask = computed(() => {
   const active = store.activeSession
   if (active) {
@@ -347,6 +365,16 @@ async function startNext() {
   font-size: 16px;
 }
 .homework { margin-top: 14px; display: grid; gap: 8px; }
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 6px 4px 0;
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+}
+.group-head small { color: var(--ink-soft); font-size: 13px; font-weight: 800; }
 .homework-head {
   display: flex;
   justify-content: space-between;

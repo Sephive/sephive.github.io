@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-12-31",
-  "updated_at": "2026-12-31T04:43:30.728Z",
+  "updated_at": "2026-12-31T08:09:01.746Z",
   "items": [
     {
       "id": "task-20261231-math-001",
@@ -9,7 +9,7 @@
       "subject": "math",
       "description": "",
       "estimated_minutes": 15,
-      "points": 347,
+      "points": 5,
       "priority": "normal",
       "sort_order": 1,
       "enabled": true
@@ -38,10 +38,10 @@
     },
     {
       "id": "task-20261231-math-005",
-      "title": "课内作业",
+      "title": "第六单元试卷",
       "subject": "math",
       "description": "",
-      "estimated_minutes": 5,
+      "estimated_minutes": 30,
       "points": 5,
       "priority": "normal",
       "sort_order": 4,
@@ -49,13 +49,46 @@
     },
     {
       "id": "task-20261231-chinese-007",
-      "title": "课内作业",
+      "title": "完成习作八(草稿本)",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 30,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 5,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-chinese-008",
+      "title": "默写前四个单元的古诗和日积月累，自己批改并订正",
       "subject": "chinese",
       "description": "",
       "estimated_minutes": 20,
-      "points": 10,
+      "points": 5,
       "priority": "normal",
-      "sort_order": 5,
+      "sort_order": 6,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-chinese-009",
+      "title": "补充习题期末的基础部分",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 15,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 7,
+      "enabled": true
+    },
+    {
+      "id": "task-20261231-chinese-010",
+      "title": "看德法书第四单元",
+      "subject": "chinese",
+      "description": "",
+      "estimated_minutes": 10,
+      "points": 5,
+      "priority": "normal",
+      "sort_order": 8,
       "enabled": true
     }
   ]
