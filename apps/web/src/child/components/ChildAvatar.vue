@@ -1,15 +1,18 @@
 <template>
-  <div class="avatar-wrap">
+  <div class="avatar-wrap" :class="{ plain: !badge }">
     <img class="avatar" :src="src" alt="孩子头像" />
-    <span class="mode">孩子模式</span>
+    <span v-if="badge" class="mode">孩子模式</span>
   </div>
 </template>
 
 <script setup lang="ts">
+withDefaults(defineProps<{ badge?: boolean }>(), { badge: true })
+
 const src = `${import.meta.env.BASE_URL}avatars/child-avatar.jpg`
 </script>
 
 <style scoped>
+/* extra height leaves room for the badge */
 .avatar-wrap {
   position: relative;
   width: 84px;
@@ -26,6 +29,7 @@ const src = `${import.meta.env.BASE_URL}avatars/child-avatar.jpg`
   background: #fff8ee;
   display: block;
 }
+.plain { height: 84px; }
 .mode {
   position: absolute;
   left: 50%;
@@ -50,6 +54,7 @@ const src = `${import.meta.env.BASE_URL}avatars/child-avatar.jpg`
     width: 72px;
     height: 72px;
   }
+  .plain { height: 72px; }
   .mode { font-size: 10px; padding: 1px 7px; }
 }
 </style>

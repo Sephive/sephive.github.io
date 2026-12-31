@@ -6,6 +6,17 @@ export function todayDate(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
+export function formatShortDate(date: string): string {
+  const [, month, day] = date.split('-').map(Number)
+  return `${month}月${day}日 ${formatDisplayDate(date).slice(-3)}`
+}
+
+export function daysBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split('-').map(Number)
+  const [ty, tm, td] = to.split('-').map(Number)
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000)
+}
+
 export function shiftDate(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number)
   const next = new Date(year, month - 1, day + days)

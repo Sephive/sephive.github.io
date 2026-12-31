@@ -1,38 +1,32 @@
 <template>
   <main class="page">
     <header class="hero">
-      <div class="profile">
-        <ChildAvatar />
-        <div class="profile-main">
-          <h1>{{ store.settings.nickname }}</h1>
-          <div class="profile-meta">
-            <span class="muted">{{ displayDate }}</span>
-            <WeatherBadge compact />
+      <section class="welcome">
+        <div class="welcome-side">
+          <ChildAvatar :badge="false" />
+          <div class="welcome-copy">
+            <h1>欢迎回来，{{ store.settings.nickname }}！</h1>
+            <p class="day-line">今天是自主学习的第 <strong>{{ learningDay }}</strong> 天</p>
+            <div class="welcome-meta">
+              <span class="date">{{ shortDate }}</span>
+              <WeatherBadge compact />
+            </div>
           </div>
         </div>
-        <router-link class="progress-btn" to="/child/progress">查看学习动态</router-link>
-      </div>
-      <p class="subtitle" :title="quoteTitle">{{ dailyQuote }}</p>
+        <p class="quote">
+          <span class="quote-label">{{ quoteTitle === '每日一句' ? quoteTitle : `今日${quoteTitle}` }}</span>
+          {{ dailyQuote }}
+        </p>
+      </section>
 
-      <section class="honor">
-        <div class="stat">
-          <strong>{{ store.todayEarned }}</strong>
-          <span>今日积分</span>
-        </div>
-        <div class="stat">
-          <strong>{{ store.points.balance }}</strong>
-          <span>可用积分</span>
-        </div>
-        <div class="stat">
-          <strong>{{ store.points.earned }}</strong>
-          <span>累计积分</span>
-        </div>
-        <div class="stat">
-          <strong>{{ badgeCount }} <i class="medal-icon" aria-hidden="true">🏅</i></strong>
-          <span>达人徽章</span>
-        </div>
+      <section class="stats" aria-label="学习数据">
+        <div class="stat"><span class="stat-icon" aria-hidden="true">🏆</span><strong>{{ store.points.balance }}</strong><span>可用积分</span></div>
+        <div class="stat"><span class="stat-icon" aria-hidden="true">⭐</span><strong>{{ store.points.earned }}</strong><span>总积分</span></div>
+        <div class="stat"><span class="stat-icon" aria-hidden="true">🔥</span><strong>{{ badgeCount }}</strong><span>连续天数</span></div>
+        <div class="stat"><span class="stat-icon" aria-hidden="true">✅</span><strong>{{ store.completedCount }}/{{ store.tasks.length }}</strong><span>今日打卡</span></div>
       </section>
     </header>
+
 
     <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
     <p v-if="store.offline" class="banner">当前离线或网络不稳定，正在显示已缓存的作业。</p>
@@ -136,7 +130,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useChildStore } from '../stores/childStore'
-import { formatDisplayDate, formatDuration } from '../../shared/utils/datetime'
+import { daysBetween, formatDuration, formatShortDate, localDateOf } from '../../shared/utils/datetime'
 import { resolveTaskPoints } from '../../shared/utils/points'
 import type { AssignmentItem, TaskStatus } from '../../shared/types/models'
 import WeatherBadge from '../components/WeatherBadge.vue'
@@ -150,7 +144,12 @@ import { requestStudyWakeLock } from '../../shared/services/wakeLockService'
 
 const store = useChildStore()
 const router = useRouter()
-const displayDate = computed(() => formatDisplayDate(store.date))
+const shortDate = computed(() => formatShortDate(store.date))
+const learningDay = computed(() => {
+  const first = store.settings.firstUsedAt
+  const start = first ? localDateOf(first) : store.date
+  return Math.max(1, daysBetween(start, store.date) + 1)
+})
 const badgeCount = computed(() => store.stats?.streak || 0)
 const dailyQuote = ref(DAILY_QUOTE_FALLBACK)
 const quoteTitle = ref('每日一句')
@@ -254,76 +253,65 @@ async function startNext() {
 </script>
 
 <style scoped>
-.hero {
-  display: grid;
-  gap: 10px;
-  padding: 4px 2px 0;
+.hero { display: grid; gap: 12px; }
+.welcome {
+  position: relative;
+  min-height: 148px;
+  padding: 18px 20px;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #fff4d2 0%, #ffe3b8 100%);
+  border: 3px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
-.profile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
+.welcome-side { display: flex; align-items: center; gap: 18px; }
+.welcome :deep(.avatar) { border-color: #f0c14d; box-shadow: 0 0 0 4px #fffdf8; }
+.welcome-copy { min-width: 0; display: grid; gap: 6px; }
+.welcome h1, .stat strong {
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-weight: 900;
+  letter-spacing: 0;
 }
-.profile-main { min-width: 0; display: grid; gap: 4px; }
-h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
-.subtitle {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 16px;
+.welcome h1 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); line-height: 1.2; color: var(--ink); }
+.day-line { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink-soft); }
+.day-line strong { font-size: 22px; color: #e07a12; }
+.welcome-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; }
+.date { font-size: 16px; letter-spacing: 0.02em; }
+.welcome :deep(.weather) { background: #fffdf8; border-color: var(--line); color: var(--ink); }
+.welcome :deep(.weather small) { color: var(--ink-soft); }
+.quote {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 2px dashed rgba(58, 42, 34, 0.18);
+  color: var(--ink);
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.45;
 }
-.profile-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.progress-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: 0 16px;
+.quote-label {
+  margin-right: 8px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: #f08a1a;
-  color: #fff;
+  background: var(--amber);
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 800;
-  box-shadow: 0 3px 0 #c56a0d;
-  white-space: nowrap;
 }
-.honor {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 14px 6px;
-  border-radius: 22px;
-  background: #fff6e8;
-}
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .stat {
-  text-align: center;
-  padding: 0 6px;
-  border-right: 1px solid #ead9c4;
-}
-.stat:last-child { border-right: 0; }
-.stat strong {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  justify-items: center;
   gap: 4px;
-  color: #f08a1a;
-  font-size: 28px;
-  line-height: 1;
-  font-weight: 800;
+  padding: 12px 6px;
+  border-radius: 22px;
+  background: #fffdf8;
+  border: 3px solid var(--line);
+  box-shadow: 0 4px 0 rgba(58, 42, 34, 0.1);
+  text-align: center;
 }
-.stat span {
-  display: block;
-  margin-top: 8px;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-.medal-icon { font-style: normal; font-size: 16px; }
+.stat-icon { font-size: 26px; line-height: 1; }
+.stat strong { font-size: 28px; line-height: 1.1; color: var(--ink); }
+.stat span:last-child { color: var(--ink-soft); font-size: 13px; font-weight: 700; }
 .action-card {
   margin-top: 14px;
   padding: 16px;
@@ -466,23 +454,19 @@ h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
 .link-icon { font-size: 22px; }
 .link-card strong { font-size: 16px; }
 @media (max-width: 800px) {
-  .hero { gap: 10px; padding: 0; }
-  .profile {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: start;
-  }
-  .progress-btn {
-    min-height: 36px;
-    padding: 0 10px;
-    font-size: 12px;
-    margin-top: 6px;
-  }
-  h1 { font-size: 22px; }
-  .subtitle { font-size: 14px; }
-  .honor { padding: 12px 2px; border-radius: 18px; }
-  .stat strong { font-size: 22px; }
-  .stat span { font-size: 12px; margin-top: 6px; }
+  .hero { gap: 10px; }
+  .welcome { padding: 14px; min-height: 0; border-radius: 22px; }
+  .welcome-side { gap: 12px; }
+  .welcome h1 { font-size: 20px; }
+  .day-line { font-size: 14px; }
+  .day-line strong { font-size: 18px; }
+  .date { font-size: 13px; }
+  .quote { margin-top: 10px; font-size: 13px; }
+  .stats { gap: 6px; }
+  .stat { padding: 8px 2px; border-radius: 16px; border-width: 2px; }
+  .stat-icon { font-size: 20px; }
+  .stat strong { font-size: 20px; }
+  .stat span:last-child { font-size: 11px; }
   .link-grid { grid-template-columns: 1fr; }
   .action-card {
     grid-template-columns: 1fr;
