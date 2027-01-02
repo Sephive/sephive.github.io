@@ -1,11 +1,21 @@
+import { existsSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import { writeAssignmentFiles } from './saveAssignmentFile'
+import { writeAssignmentFiles, writeConfigFile } from './saveAssignmentFile'
 
 const webRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const repoRoot = resolve(webRoot, '../..')
+
+function dataDirs() {
+  const distDataDir = resolve(webRoot, 'dist/data')
+  return {
+    dataDir: resolve(repoRoot, 'data'),
+    publicDataDir: resolve(webRoot, 'public/data'),
+    distDataDir: existsSync(distDataDir) ? distDataDir : undefined,
+  }
+}
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
@@ -22,7 +32,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-async function handleSave(req: IncomingMessage, res: ServerResponse) {
+async function handleSaveAssignment(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, message: '只支持 POST 保存作业' })
     return
@@ -32,8 +42,7 @@ async function handleSave(req: IncomingMessage, res: ServerResponse) {
     const assignment = JSON.parse(raw) as unknown
     const result = writeAssignmentFiles({
       assignment,
-      dataDir: resolve(repoRoot, 'data'),
-      publicDataDir: resolve(webRoot, 'public/data'),
+      ...dataDirs(),
     })
     sendJson(res, 200, {
       ok: true,
@@ -48,17 +57,49 @@ async function handleSave(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+async function handleSaveConfig(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { ok: false, message: '只支持 POST 保存配置' })
+    return
+  }
+  try {
+    const raw = await readBody(req)
+    const body = JSON.parse(raw) as { kind?: unknown; data?: unknown }
+    const result = writeConfigFile({
+      kind: body.kind,
+      data: body.data,
+      ...dataDirs(),
+    })
+    sendJson(res, 200, {
+      ok: true,
+      kind: result.kind,
+      path: result.path,
+    })
+  } catch (error) {
+    sendJson(res, 400, {
+      ok: false,
+      message: error instanceof Error ? error.message : '保存配置失败',
+    })
+  }
+}
+
 export function saveAssignmentPlugin(): Plugin {
   return {
     name: 'kidpal-save-assignment',
     configureServer(server) {
       server.middlewares.use('/__kidpal/save-assignment', (req, res) => {
-        void handleSave(req, res)
+        void handleSaveAssignment(req, res)
+      })
+      server.middlewares.use('/__kidpal/save-config', (req, res) => {
+        void handleSaveConfig(req, res)
       })
     },
     configurePreviewServer(server) {
       server.middlewares.use('/__kidpal/save-assignment', (req, res) => {
-        void handleSave(req, res)
+        void handleSaveAssignment(req, res)
+      })
+      server.middlewares.use('/__kidpal/save-config', (req, res) => {
+        void handleSaveConfig(req, res)
       })
     },
   }

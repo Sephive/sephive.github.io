@@ -181,19 +181,40 @@ export const useParentStore = defineStore('parent', () => {
     }, date.value)
   }
 
-  function saveSubjects() {
+  function markAssignmentSaved(saved: AssignmentFile) {
+    assignment.value = showAllTasks(saved)
+    localStorage.removeItem(`${DRAFT_PREFIX}${date.value}`)
+    source.value = 'remote'
+  }
+
+  function rememberSubjectsDraft() {
     subjects.value.updated_at = nowIso()
     localStorage.setItem('kidpal-parent-subjects', JSON.stringify(subjects.value))
   }
 
-  function saveRewards() {
+  function rememberRewardsDraft() {
     rewards.value.updated_at = nowIso()
     localStorage.setItem('kidpal-parent-rewards', JSON.stringify(rewards.value))
   }
 
-  function saveRules() {
+  function rememberRulesDraft() {
     rules.value.updated_at = nowIso()
     localStorage.setItem('kidpal-parent-rules', JSON.stringify(rules.value))
+  }
+
+  function markSubjectsSaved(saved: SubjectsFile) {
+    subjects.value = saved
+    localStorage.removeItem('kidpal-parent-subjects')
+  }
+
+  function markRewardsSaved(saved: RewardsFile) {
+    rewards.value = saved
+    localStorage.removeItem('kidpal-parent-rewards')
+  }
+
+  function markRulesSaved(saved: PointsRulesFile) {
+    rules.value = saved
+    localStorage.removeItem('kidpal-parent-rules')
   }
 
   function addReward() {
@@ -207,7 +228,7 @@ export const useParentStore = defineStore('parent', () => {
       sort_order: rewards.value.items.length + 1,
     }
     rewards.value.items.push(item)
-    saveRewards()
+    rememberRewardsDraft()
   }
 
   return {
@@ -230,9 +251,13 @@ export const useParentStore = defineStore('parent', () => {
     copyYesterday,
     assignmentJson,
     persistDraft,
-    saveSubjects,
-    saveRewards,
-    saveRules,
+    markAssignmentSaved,
+    rememberSubjectsDraft,
+    rememberRewardsDraft,
+    rememberRulesDraft,
+    markSubjectsSaved,
+    markRewardsSaved,
+    markRulesSaved,
     addReward,
   }
 })

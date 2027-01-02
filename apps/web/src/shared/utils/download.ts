@@ -30,8 +30,3 @@ export async function copyText(text: string): Promise<void> {
   area.remove()
   if (!copied) throw new Error('复制失败，请手动选择命令文本')
 }
-
-export const GIT_PUBLISH_COMMANDS = `git pull
-git add data/
-git commit -m "发布每日作业"
-git push`

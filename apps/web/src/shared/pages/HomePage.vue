@@ -3,7 +3,7 @@
     <section class="hero card">
       <p class="eyebrow">家庭伴学 · 第一阶段</p>
       <h1>小伴学 KidPal</h1>
-      <p class="lead">家长把今日作业发布到公开页面，孩子在 iPad 上完成学习。学习记录和积分只留在孩子的设备里。</p>
+      <p class="lead">家长在本地保存今日作业，孩子在同一服务上完成学习。学习记录和积分只留在孩子的设备里。</p>
       <div class="entries">
         <router-link class="entry child" to="/child">
           <span>孩子端</span>
@@ -11,7 +11,7 @@
         </router-link>
         <router-link class="entry parent" to="/parent">
           <span>家长端</span>
-          <strong>编辑并导出作业</strong>
+          <strong>编辑并保存作业</strong>
         </router-link>
       </div>
     </section>

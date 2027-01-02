@@ -8,7 +8,7 @@
         <router-link to="/parent/subjects">学科</router-link>
         <router-link to="/parent/points">积分规则</router-link>
         <router-link to="/parent/rewards">奖励</router-link>
-        <router-link to="/parent/publish">发布说明</router-link>
+        <router-link to="/parent/publish">保存说明</router-link>
       </nav>
     </header>
     <router-view />

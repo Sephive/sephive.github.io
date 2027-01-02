@@ -1,5 +1,6 @@
 import type { AssignmentFile, PointsRulesFile, RewardsFile, SubjectsFile } from '../types/models'
 import { DataValidationError, validateAssignment, validatePointsRules, validateRewards, validateSubjects } from '../utils/validate'
+import { githubRawDataUrl, isGithubPagesHost } from './githubRepo'
 
 export class DataFetchError extends Error {
   constructor(
@@ -19,10 +20,10 @@ export function dataUrl(path: string, bustCache = true): string {
   return `${url}${join}_=${Date.now()}`
 }
 
-async function fetchJson(path: string): Promise<unknown> {
+async function fetchJsonUrl(url: string): Promise<unknown> {
   let response: Response
   try {
-    response = await fetch(dataUrl(path), {
+    response = await fetch(url, {
       cache: 'no-store',
       headers: {
         Accept: 'application/json',
@@ -44,6 +45,17 @@ async function fetchJson(path: string): Promise<unknown> {
   } catch {
     throw new DataValidationError('JSON 格式错误，无法解析')
   }
+}
+
+async function fetchJson(path: string): Promise<unknown> {
+  if (isGithubPagesHost()) {
+    try {
+      return await fetchJsonUrl(githubRawDataUrl(path))
+    } catch {
+      // GitHub raw 暂时不可用时，再读 Pages 上已部署的副本。
+    }
+  }
+  return fetchJsonUrl(dataUrl(path))
 }
 
 export async function fetchAssignment(date: string): Promise<AssignmentFile> {

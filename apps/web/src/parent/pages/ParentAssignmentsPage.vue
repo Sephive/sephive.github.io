@@ -5,10 +5,9 @@
         <h1>作业录入</h1>
         <input type="date" :value="store.date" @change="onDate" />
         <button class="btn secondary" @click="store.copyYesterday()">复制昨天</button>
-        <router-link class="btn amber" to="/parent/publish">导出 JSON</router-link>
         <button class="btn" :disabled="saving" @click="saveAssignment">{{ saving ? '保存中…' : '保存作业' }}</button>
       </div>
-      <p class="hint">当前来源：{{ sourceLabel }}。保存写入 data/assignments/{{ store.date }}.json。</p>
+      <p class="hint">当前来源：{{ sourceLabel }}。保存会直接更新 data/assignments/{{ store.date }}.json，孩子端刷新后即可看到。</p>
       <p v-if="store.notice" class="banner ok">{{ store.notice }}</p>
       <p v-if="store.error" class="banner error">{{ store.error }}</p>
       <p v-if="formError" class="banner error">{{ formError }}</p>
@@ -124,11 +123,11 @@
 import { computed, reactive, ref } from 'vue'
 import { useParentStore } from '../stores/parentStore'
 import type { AssignmentItem, TaskPriority } from '../../shared/types/models'
-import { saveAssignmentToLocalData } from '../../shared/services/localAssignmentSave'
+import { saveAssignmentToLocalData, saveNotice } from '../../shared/services/localAssignmentSave'
 
 const store = useParentStore()
 const enabledSubjects = computed(() => store.subjects.items.filter((item) => item.enabled))
-const sourceLabel = computed(() => ({ draft: '本地草稿', remote: '已发布 JSON', empty: '空白新作业' }[store.source]))
+const sourceLabel = computed(() => ({ draft: '未保存修改', remote: '已保存文件', empty: '空白新作业' }[store.source]))
 const timeOptions = [5, 10, 15, 20, 30, 45]
 const pointOptions = [5, 10]
 const presets = [
@@ -249,8 +248,10 @@ async function saveAssignment() {
   formError.value = ''
   saving.value = true
   try {
-    const result = await saveAssignmentToLocalData(store.assignmentJson())
-    store.notice = `已保存到 ${result.path}`
+    const assignment = store.assignmentJson()
+    const result = await saveAssignmentToLocalData(assignment)
+    store.markAssignmentSaved(assignment)
+    store.notice = saveNotice(result)
     store.error = ''
   } catch (err) {
     store.notice = ''

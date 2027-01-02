@@ -18,7 +18,14 @@
   - `sort_order`
   - `enabled`: 兼容旧文件保留；家长端添加的作业一律显示给孩子，保存时写为 `true`
 
-本地开发时，家长端「今日作业」页可以点「保存作业」，直接写入 `data/assignments/YYYY-MM-DD.json`。发布到 GitHub Pages 仍需提交并推送这些文件。
+家长端保存后会直接更新对应的 JSON，不需要再下载文件或手动 Git 推送。
+
+- 今日作业：`data/assignments/YYYY-MM-DD.json`
+- 学科：`data/subjects.json`
+- 积分规则：`data/config/points-rules.json`
+- 奖励：`data/config/rewards.json`
+
+本地服务里保存时，会写入开发目录和预览目录。线上 `https://sephive.github.io/parent` 保存时，会用这台浏览器里的 GitHub 令牌直接更新仓库 `master` 分支。孩子端在线上会先读取仓库里的最新 JSON，刷新后即可看到。令牌只存在家长这台浏览器，不进入仓库，也不给孩子端使用。
 
 ### 学科 `data/subjects.json`
 

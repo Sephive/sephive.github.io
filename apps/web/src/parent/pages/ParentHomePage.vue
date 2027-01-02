@@ -49,14 +49,14 @@
 
     <section class="card panel">
       <h2>家长工作台</h2>
-      <p>编辑作业、规则和奖励，并导出 JSON。发布到网上仍需 Git 提交。</p>
+      <p>编辑作业、规则和奖励后直接保存。线上家长端也会直接更新，孩子端刷新后即可看到。</p>
       <div class="grid">
         <router-link class="tile" to="/parent/assignments">今日作业管理</router-link>
         <router-link class="tile" to="/parent/history">历史作业</router-link>
         <router-link class="tile" to="/parent/subjects">学科配置</router-link>
         <router-link class="tile" to="/parent/points">积分规则配置</router-link>
         <router-link class="tile" to="/parent/rewards">奖励配置</router-link>
-        <router-link class="tile" to="/parent/publish">JSON 导出与 Git 发布</router-link>
+        <router-link class="tile" to="/parent/publish">直接写入说明</router-link>
       </div>
     </section>
   </main>
